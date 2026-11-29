@@ -365,15 +365,23 @@ final class TomlGenerator extends GeneratorBase
 
     @Override
     public JsonGenerator writeName(String name) throws JacksonException {
-        if (!_streamWriteContext.writeName(name)) {
+        // [dataformats-text#781]: validate before updating context or writing anything
+        // (separator), so that a rejected key leaves generator usable; context check first
+        if (_streamWriteContext.hasPendingName()) {
             _reportError("Cannot write a property name, expecting a value");
         }
+        if (name == null) {
+            _reportError("Cannot write a `null` property name");
+        }
+        final int cat = _keyCategories(StringOutputUtil.categorize(name));
+        // validity checked above (throws IllegalStateException if not)
+        _streamWriteContext.writeName(name);
 
         if (_streamWriteContext._inline) {
             if (_streamWriteContext.hasCurrentIndex()) {
                 _writeRaw(", ");
             }
-            _writeStringImpl(StringOutputUtil.categorize(name) & StringOutputUtil.MASK_SIMPLE_KEY, name);
+            _writeStringImpl(cat, name);
         } else {
             // Ok; append to base path at this point.
             // First: ensure possibly preceding property name is removed:
@@ -381,7 +389,7 @@ final class TomlGenerator extends GeneratorBase
             if (_basePath.length() > 0) {
                 _basePath.append('.');
             }
-            _appendPropertyName(_basePath, name);
+            _appendPropertyName(_basePath, name, cat);
         }
         return this;
     }
@@ -761,8 +769,10 @@ final class TomlGenerator extends GeneratorBase
     /**********************************************************************
      */
 
-    private void _appendPropertyName(StringBuilder path, String name) {
-        int cat = StringOutputUtil.categorize(name) & StringOutputUtil.MASK_SIMPLE_KEY;
+    /**
+     * @param cat Categories of {@code name}, as returned by {@link #_keyCategories}
+     */
+    private void _appendPropertyName(StringBuilder path, String name, int cat) {
         if ((cat & StringOutputUtil.UNQUOTED_KEY) != 0) {
             path.append(name);
         } else if ((cat & StringOutputUtil.LITERAL_STRING) != 0) {
@@ -864,6 +874,20 @@ final class TomlGenerator extends GeneratorBase
         if ((cat & (StringOutputUtil.LITERAL_STRING | StringOutputUtil.BASIC_STRING
                 | StringOutputUtil.BASIC_STRING_NO_ESCAPE)) == 0) {
             throw new TomlStreamWriteException(this, "String value contains unsupported characters");
+        }
+        return cat;
+    }
+
+    /**
+     * Masks categories of a key and verifies it can be written; to be called
+     * before updating context or writing anything, so that a rejected key
+     * leaves generator usable.
+     */
+    private int _keyCategories(int cat) {
+        cat &= StringOutputUtil.MASK_SIMPLE_KEY;
+        if ((cat & (StringOutputUtil.UNQUOTED_KEY | StringOutputUtil.LITERAL_STRING
+                | StringOutputUtil.BASIC_STRING | StringOutputUtil.BASIC_STRING_NO_ESCAPE)) == 0) {
+            throw _reportUnsupportedKeyCharacters();
         }
         return cat;
     }
