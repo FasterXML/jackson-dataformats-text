@@ -369,3 +369,8 @@ Jonas Konrad (@yawkat)
 
 * Fixed #663: (toml) TOML parser: int64 max value parsed as truncated long
  (2.23.0)
+
+Caio Vinicius (@caiocv18)
+
+* Fixed #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
+ (2.23.1)
