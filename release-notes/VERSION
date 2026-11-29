@@ -16,6 +16,9 @@ implementations)
 
 3.1.10 (not yet released)
 
+#781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
+ (reported by @cowtowncoder)
+ (fix by @caiocv18)
 #793: (csv) Header column limit violation reported as "Internal error"
  (contributed by @AmirWilayah)
 

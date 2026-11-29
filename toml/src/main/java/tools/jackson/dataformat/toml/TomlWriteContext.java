@@ -109,14 +109,28 @@ final class TomlWriteContext extends TokenStreamContext {
     /**********************************************************************
      */
 
-    public boolean writeName(String name)
+    /**
+     * Method for recording a property name. Caller is expected to have verified
+     * that a property name may be written (see {@link #hasPendingName()})
+     * and to have reported a problem if not.
+     *
+     * @throws IllegalStateException if called when Object is already expecting a value
+     */
+    public void writeName(String name)
     {
         if (_gotName) {
-            return false;
+            throw new IllegalStateException("Internal error: cannot write property name '"
+                    + name + "' in " + typeDesc() + " context (expecting a value)");
         }
         _gotName = true;
         _currentName = name;
-        return true;
+    }
+
+    /**
+     * @return {@code true} if a property name has been written but not yet its value
+     */
+    public boolean hasPendingName() {
+        return _gotName;
     }
 
     public boolean writeValue() {

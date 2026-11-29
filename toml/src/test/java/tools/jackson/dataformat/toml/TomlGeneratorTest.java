@@ -3,6 +3,7 @@ package tools.jackson.dataformat.toml;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 
@@ -602,5 +603,95 @@ public class TomlGeneratorTest extends TomlMapperTestBase {
                 generator.writeEndObject();
             }
         });
+    }
+
+    // [dataformats-text#781]: rejected key must leave generator usable (no pending
+    // name, base path unchanged, no separator written)
+    @Test
+    public void rejectedKeyLeavesGeneratorUsable() throws Exception {
+        // root-level Object
+        assertEquals("abc = 1\n", _write(g -> {
+            g.writeStartObject();
+            _assertKeyRejected(g);
+            g.writeNumberProperty("abc", 1);
+            g.writeEndObject();
+        }));
+        // nested (table) Object
+        assertEquals("a.b = 1\n", _write(g -> {
+            g.writeStartObject();
+            g.writeObjectPropertyStart("a");
+            _assertKeyRejected(g);
+            g.writeNumberProperty("b", 1);
+            g.writeEndObject();
+            g.writeEndObject();
+        }));
+        // nested (table) Object left empty: its key comes from the base path as is
+        // (not truncated by a following property name)
+        assertEquals("a = {}\n", _write(g -> {
+            g.writeStartObject();
+            g.writeObjectPropertyStart("a");
+            _assertKeyRejected(g);
+            g.writeEndObject();
+            g.writeEndObject();
+        }));
+        // inline Object (within array): both first and later key rejected
+        assertEquals("a = [{x = 1, y = 2}]\n", _write(g -> {
+            g.writeStartObject();
+            g.writeArrayPropertyStart("a");
+            g.writeStartObject();
+            _assertKeyRejected(g);
+            g.writeNumberProperty("x", 1);
+            _assertKeyRejected(g);
+            g.writeNumberProperty("y", 2);
+            g.writeEndObject();
+            g.writeEndArray();
+            g.writeEndObject();
+        }));
+    }
+
+    // [dataformats-text#781]: `null` property name reported as a TOML error (not NPE)
+    @Test
+    public void nullKeyRejected() throws Exception {
+        assertEquals("abc = 1\n", _write(g -> {
+            g.writeStartObject();
+            _assertNameRejected(g, null, "Cannot write a `null` property name");
+            g.writeNumberProperty("abc", 1);
+            g.writeEndObject();
+        }));
+    }
+
+    // [dataformats-text#781]: context check of `writeName()` must precede key
+    // validation, so that error is about context, not about key contents
+    @Test
+    public void contextCheckBeforeKeyValidation() throws Exception {
+        assertEquals("a = 1\n", _write(g -> {
+            g.writeStartObject();
+            g.writeName("a");
+            _assertNameRejected(g, BAD_KEY, "Cannot write a property name, expecting a value");
+            g.writeNumber(1);
+            g.writeEndObject();
+        }));
+    }
+
+    // [dataformats-text#781]: key with unsupported character (unpaired surrogate)
+    private static final String BAD_KEY = "\uD800x";
+
+    private String _write(Consumer<JsonGenerator> write) {
+        StringWriter w = new StringWriter();
+        try (JsonGenerator g = newTomlMapper().createGenerator(w)) {
+            write.accept(g);
+        }
+        return w.toString();
+    }
+
+    private void _assertKeyRejected(JsonGenerator g) {
+        _assertNameRejected(g, BAD_KEY, "Key contains unsupported characters");
+    }
+
+    private void _assertNameRejected(JsonGenerator g, String name, String msgPrefix) {
+        // context errors are `StreamWriteException`, key errors `TomlStreamWriteException`
+        StreamWriteException e = assertThrows(StreamWriteException.class,
+                () -> g.writeName(name));
+        assertTrue(e.getMessage().startsWith(msgPrefix), e.getMessage());
     }
 }
