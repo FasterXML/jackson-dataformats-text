@@ -163,6 +163,17 @@ public class CsvSchema
 
     public final static char[] DEFAULT_LINEFEED = "\n".toCharArray();
 
+    /**
+     * Default upper bound on the number of columns a header line may define
+     * (and, with {@code INSERT_NULLS_FOR_MISSING_COLUMNS}, the number of nulls
+     * inserted per short row): {@value}. Same value historically enforced by
+     * {@code CsvParser.MAX_COLUMNS}; override per-schema with
+     * {@link #withMaxColumns(int)}.
+     *
+     * @since 2.24
+     */
+    public final static int DEFAULT_MAX_COLUMNS = 99999;
+
     /*
     /**********************************************************************
     /* Constants, other
@@ -462,6 +473,11 @@ public class CsvSchema
          */
         protected char[] _nullValue = DEFAULT_NULL_VALUE;
 
+        /**
+         * @since 2.24
+         */
+        protected int _maxColumns = DEFAULT_MAX_COLUMNS;
+
         public Builder() { }
 
         /**
@@ -481,6 +497,7 @@ public class CsvSchema
             _lineSeparator = src._lineSeparator;
             _nullValue = src._nullValue;
             _anyPropertyName = src._anyPropertyName;
+            _maxColumns = src._maxColumns;
         }
 
         /**
@@ -973,13 +990,31 @@ public class CsvSchema
             return this;
         }
 
+        /**
+         * Sets the maximum number of columns a header line may define (and, with
+         * {@code INSERT_NULLS_FOR_MISSING_COLUMNS}, the number of nulls inserted
+         * per short row). Defaults to {@link CsvSchema#DEFAULT_MAX_COLUMNS}.
+         *
+         * @param max Maximum number of header columns to allow; must be at least 1
+         *
+         * @since 2.24
+         */
+        public Builder setMaxColumns(int max) {
+            if (max < 1) {
+                throw new IllegalArgumentException("Illegal maxColumns value ("+max+"), must be at least 1");
+            }
+            _maxColumns = max;
+            return this;
+        }
+
         public CsvSchema build()
         {
             Column[] cols = _columns.toArray(new Column[_columns.size()]);
-            return new CsvSchema(cols, _encodingFeatures,
+            CsvSchema schema = new CsvSchema(cols, _encodingFeatures,
                     _columnSeparator, _quoteChar, _escapeChar,
                     _lineSeparator, _arrayElementSeparator,
                     _nullValue, _anyPropertyName);
+            return (_maxColumns == DEFAULT_MAX_COLUMNS) ? schema : schema.withMaxColumns(_maxColumns);
         }
 
         protected void _checkIndex(int index) {
@@ -1077,6 +1112,15 @@ public class CsvSchema
     protected final String _anyPropertyName;
 
     /**
+     * Upper bound on the number of columns a header line may define, enforced
+     * by {@code CsvParser} when a schema is built from (or skips) the header.
+     * Defaults to {@link #DEFAULT_MAX_COLUMNS}.
+     *
+     * @since 2.24
+     */
+    protected final int _maxColumns;
+
+    /**
      * @since 2.7
      */
     public CsvSchema(Column[] columns, int features,
@@ -1098,6 +1142,7 @@ public class CsvSchema
         _lineSeparator = lineSeparator;
         _nullValue = nullValue;
         _anyPropertyName = anyPropertyName;
+        _maxColumns = DEFAULT_MAX_COLUMNS;
 
         // and then we may need to create a mapping
         if (_columns.length == 0) {
@@ -1111,14 +1156,32 @@ public class CsvSchema
     }
 
     /**
-     * Copy constructor used for creating variants using
-     * <code>withXxx()</code> methods.
+     * @deprecated Since 2.24 use variant that also takes {@code maxColumns}
      */
+    @Deprecated // since 2.24
     protected CsvSchema(Column[] columns, int features,
             char columnSeparator, int quoteChar, int escapeChar,
             char[] lineSeparator, String arrayElementSeparator,
             char[] nullValue,
             Map<String,Column> columnsByName, String anyPropertyName)
+    {
+        this(columns, features, columnSeparator, quoteChar, escapeChar,
+                lineSeparator, arrayElementSeparator, nullValue,
+                columnsByName, anyPropertyName, DEFAULT_MAX_COLUMNS);
+    }
+
+    /**
+     * Copy constructor used for creating variants using
+     * <code>withXxx()</code> methods.
+     *
+     * @since 2.24
+     */
+    protected CsvSchema(Column[] columns, int features,
+            char columnSeparator, int quoteChar, int escapeChar,
+            char[] lineSeparator, String arrayElementSeparator,
+            char[] nullValue,
+            Map<String,Column> columnsByName, String anyPropertyName,
+            int maxColumns)
     {
         _columns = columns;
         _features = features;
@@ -1130,7 +1193,8 @@ public class CsvSchema
         _nullValue = nullValue;
         _columnsByName = columnsByName;
         _anyPropertyName = anyPropertyName;
-    }    
+        _maxColumns = maxColumns;
+    }
 
     /**
      * Copy constructor used for creating variants using
@@ -1147,6 +1211,7 @@ public class CsvSchema
         _arrayElementSeparator = base._arrayElementSeparator;
         _nullValue = base._nullValue;
         _anyPropertyName = base._anyPropertyName;
+        _maxColumns = base._maxColumns;
 
         // and then we may need to create a mapping
         if (_columns.length == 0) {
@@ -1175,6 +1240,7 @@ public class CsvSchema
         _nullValue = base._nullValue;
         _anyPropertyName = base._anyPropertyName;
         _columnsByName = base._columnsByName;
+        _maxColumns = base._maxColumns;
     }
 
     /**
@@ -1323,35 +1389,35 @@ public class CsvSchema
         return (_columnSeparator == sep) ? this :
             new CsvSchema(_columns, _features,
                     sep, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
-                    _nullValue, _columnsByName, _anyPropertyName);
+                    _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withQuoteChar(char c) {
         return (_quoteChar == c) ? this :
             new CsvSchema(_columns, _features,
                     _columnSeparator, c, _escapeChar, _lineSeparator,_arrayElementSeparator,
-                    _nullValue, _columnsByName, _anyPropertyName);
+                    _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withoutQuoteChar() {
         return (_quoteChar == -1) ? this :
             new CsvSchema(_columns, _features,
                     _columnSeparator, -1, _escapeChar, _lineSeparator, _arrayElementSeparator,
-                    _nullValue, _columnsByName, _anyPropertyName);
+                    _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withEscapeChar(char c) {
         return (_escapeChar == c) ? this
                 : new CsvSchema(_columns, _features,
                         _columnSeparator, _quoteChar, c, _lineSeparator, _arrayElementSeparator,
-                        _nullValue, _columnsByName, _anyPropertyName);
+                        _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withoutEscapeChar() {
         return (_escapeChar == -1) ? this
                 : new CsvSchema(_columns, _features,
                         _columnSeparator, _quoteChar, -1, _lineSeparator, _arrayElementSeparator,
-                        _nullValue, _columnsByName, _anyPropertyName);
+                        _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     /**
@@ -1361,7 +1427,7 @@ public class CsvSchema
         String sep = separator == null ? "" : separator;
         return (_arrayElementSeparator.equals(sep)) ? this : new CsvSchema(_columns, _features,
             _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, separator,
-            _nullValue, _columnsByName, _anyPropertyName);
+            _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
 
@@ -1372,13 +1438,13 @@ public class CsvSchema
         return (_arrayElementSeparator.isEmpty()) ? this
                 : new CsvSchema(_columns, _features,
                         _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, "",
-                        _nullValue, _columnsByName, _anyPropertyName);
+                        _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
     
     public CsvSchema withLineSeparator(String sep) {
         return new CsvSchema(_columns, _features,
                 _columnSeparator, _quoteChar, _escapeChar, sep.toCharArray(),
-                _arrayElementSeparator, _nullValue, _columnsByName, _anyPropertyName);
+                _arrayElementSeparator, _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     /**
@@ -1389,13 +1455,13 @@ public class CsvSchema
                 _columnSeparator, _quoteChar, _escapeChar, _lineSeparator,
                 _arrayElementSeparator,
                 (nvl == null) ? null : nvl.toCharArray(),
-                _columnsByName, _anyPropertyName);
+                _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withoutColumns() {
         return new CsvSchema(NO_COLUMNS, _features,
                 _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
-                _nullValue, _columnsByName, _anyPropertyName);
+                _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     /**
@@ -1505,7 +1571,30 @@ public class CsvSchema
     public CsvSchema withAnyPropertyName(String name) {
         return new CsvSchema(_columns, _features,
                 _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
-                _nullValue, _columnsByName, name);
+                _nullValue, _columnsByName, name, _maxColumns);
+    }
+
+    /**
+     * Mutant factory method for constructing a schema that enforces the given
+     * upper bound on the number of columns a header line may define. This bounds
+     * the per-row null expansion done when
+     * {@link CsvParser.Feature#INSERT_NULLS_FOR_MISSING_COLUMNS} is enabled and
+     * the column count comes from the input's header line. Applies to all header
+     * paths: schema built from the header, reordered, and skipped.
+     *
+     * @param max Maximum number of header columns to allow; must be at least 1.
+     *   Defaults to {@link #DEFAULT_MAX_COLUMNS} ({@value #DEFAULT_MAX_COLUMNS}).
+     *
+     * @since 2.24
+     */
+    public CsvSchema withMaxColumns(int max) {
+        if (max < 1) {
+            throw new IllegalArgumentException("Illegal maxColumns value ("+max+"), must be at least 1");
+        }
+        return (max == _maxColumns) ? this :
+            new CsvSchema(_columns, _features,
+                    _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
+                    _nullValue, _columnsByName, _anyPropertyName, max);
     }
     
     /**
@@ -1630,6 +1719,19 @@ public class CsvSchema
      * @since 2.7
      */
     public String getAnyPropertyName() { return _anyPropertyName; }
+
+    /**
+     * @return Maximum number of header columns allowed by this schema
+     *   (see {@link #withMaxColumns(int)}).
+     *   A non-positive value -- only reachable by deserializing a schema written
+     *   by a pre-2.24 version, where this field did not exist -- is reported as
+     *   the {@link #DEFAULT_MAX_COLUMNS default}, preserving pre-2.24 behavior.
+     *
+     * @since 2.24
+     */
+    public int getMaxColumns() {
+        return (_maxColumns < 1) ? DEFAULT_MAX_COLUMNS : _maxColumns;
+    }
 
     /*
     /**********************************************************************
