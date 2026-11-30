@@ -90,6 +90,42 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
         }
     }
 
+    // Skip path: lowered limit is accepted exactly
+    @Test
+    public void testLoweredLimitOnSkippedHeaderAtBoundary() throws Exception
+    {
+        CsvSchema schema = CsvSchema.builder()
+                .addColumn("c0")
+                .build()
+                .withHeader()
+                .withMaxColumns(LIMIT);
+        ObjectReader r = MAPPER.readerFor(Map.class).with(schema);
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_header(LIMIT) + "x\n")) {
+            Map<String, Object> row = it.next();
+            assertEquals("x", row.get("c0"));
+            assertFalse(it.hasNext());
+        }
+    }
+
+    // Reordering path (schema has columns, column reordering enabled) honors the lowered limit
+    @Test
+    public void testLoweredLimitOnReorderedHeader() throws Exception
+    {
+        CsvSchema schema = CsvSchema.builder()
+                .addColumn("c0")
+                .build()
+                .withHeader()
+                .withColumnReordering(true)
+                .withMaxColumns(LIMIT);
+        ObjectReader r = MAPPER.readerFor(Map.class).with(schema);
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_header(LIMIT + 1) + "x\n")) {
+            it.nextValue();
+            fail("Should not pass with " + (LIMIT + 1) + " header columns");
+        } catch (StreamReadException e) {
+            verifyException(e, "Too many header columns: maximum of " + LIMIT + " allowed");
+        }
+    }
+
     // withMaxColumns value is configurable both ways and survives other withXxx() calls
     @Test
     public void testSettingIsCarriedThroughSchema() throws Exception

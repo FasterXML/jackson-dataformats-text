@@ -1561,8 +1561,7 @@ public class CsvSchema
      * Mutant factory method for constructing a schema that enforces the given
      * upper bound on the number of columns a header line may define. This bounds
      * the per-row null expansion done when
-     * {@code CsvReadFeature.INSERT_NULLS_FOR_MISSING_COLUMNS} (2.x:
-     * {@code CsvParser.Feature.INSERT_NULLS_FOR_MISSING_COLUMNS}) is enabled and
+     * {@link CsvParser.Feature#INSERT_NULLS_FOR_MISSING_COLUMNS} is enabled and
      * the column count comes from the input's header line. Applies to all header
      * paths: schema built from the header, reordered, and skipped.
      *
