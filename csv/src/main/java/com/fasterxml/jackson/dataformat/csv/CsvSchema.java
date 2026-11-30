@@ -1707,10 +1707,15 @@ public class CsvSchema
     /**
      * @return Maximum number of header columns allowed by this schema
      *   (see {@link #withMaxColumns(int)}).
+     *   A non-positive value -- only reachable by deserializing a schema written
+     *   by a pre-2.24 version, where this field did not exist -- is reported as
+     *   the {@link #DEFAULT_MAX_COLUMNS default}, preserving pre-2.24 behavior.
      *
      * @since 2.24
      */
-    public int getMaxColumns() { return _maxColumns; }
+    public int getMaxColumns() {
+        return (_maxColumns < 1) ? DEFAULT_MAX_COLUMNS : _maxColumns;
+    }
 
     /*
     /**********************************************************************

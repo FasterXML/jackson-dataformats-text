@@ -1,5 +1,6 @@
 package com.fasterxml.jackson.dataformat.csv.deser;
 
+import java.io.*;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -126,6 +127,22 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
         } catch (IllegalArgumentException e) {
             verifyException(e, "must be at least 1");
         }
+    }
+
+    // CsvSchema is Serializable; the new field must survive a round-trip
+    @Test
+    public void testMaxColumnsSurvivesJavaSerialization() throws Exception
+    {
+        CsvSchema schema = CsvSchema.emptySchema().withHeader().withMaxColumns(LIMIT);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(schema);
+        }
+        CsvSchema back;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            back = (CsvSchema) in.readObject();
+        }
+        assertEquals(LIMIT, back.getMaxColumns());
     }
 
     private final static int DEFAULT_MAX_PLUS = CsvSchema.DEFAULT_MAX_COLUMNS + 1;
