@@ -1156,8 +1156,25 @@ public class CsvSchema
     }
 
     /**
+     * @deprecated Since 2.24 use variant that also takes {@code maxColumns}
+     */
+    @Deprecated // since 2.24
+    protected CsvSchema(Column[] columns, int features,
+            char columnSeparator, int quoteChar, int escapeChar,
+            char[] lineSeparator, String arrayElementSeparator,
+            char[] nullValue,
+            Map<String,Column> columnsByName, String anyPropertyName)
+    {
+        this(columns, features, columnSeparator, quoteChar, escapeChar,
+                lineSeparator, arrayElementSeparator, nullValue,
+                columnsByName, anyPropertyName, DEFAULT_MAX_COLUMNS);
+    }
+
+    /**
      * Copy constructor used for creating variants using
      * <code>withXxx()</code> methods.
+     *
+     * @since 2.24
      */
     protected CsvSchema(Column[] columns, int features,
             char columnSeparator, int quoteChar, int escapeChar,
