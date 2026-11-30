@@ -32,8 +32,9 @@ public class CsvParser
     // @since 2.9.9: just to protect against bugs, DoS, limit number of column defs we may read
     // NOTE: package-private (not public API) to allow access from tests.
     // Value also mentioned in Javadoc of `Feature.INSERT_NULLS_FOR_MISSING_COLUMNS`:
-    // update that if changing it
-    final static int MAX_COLUMNS = 99999;
+    // update that if changing it.
+    // Default header-column limit; per-schema override via CsvSchema.withMaxColumns(int) (2.24).
+    final static int MAX_COLUMNS = CsvSchema.DEFAULT_MAX_COLUMNS;
 
     /**
      * Enumeration that defines all togglable features for CSV parsers
@@ -176,6 +177,10 @@ public class CsvParser
          * Note that this limit applies to the total number of tokens in the whole
          * document (all rows), not per row, so it needs to be set high enough
          * for the largest legitimate input.
+         *<p>
+         * Alternatively (since 2.24) the header column count itself may be bounded
+         * with {@link CsvSchema#withMaxColumns(int)}, which rejects an oversized
+         * header before any per-row expansion happens.
          *<p>
          * Feature is disabled by default.
          *
@@ -950,11 +955,12 @@ public class CsvParser
                     _reportError(String.format("Extra header column \"%s\"", name));
                 }
             } else {
-                int allowed = MAX_COLUMNS;
+                final int maxColumns = _schema.getMaxColumns();
+                int allowed = maxColumns;
                 while (_reader.nextString() != null) {
                     // If we don't care about validation, just skip. But protect against infinite loop
                     if (--allowed < 0) {
-                        _reportError("Too many header columns: maximum of "+MAX_COLUMNS+" allowed");
+                        _reportError("Too many header columns: maximum of "+maxColumns+" allowed");
                     }
                 }
             }
@@ -964,6 +970,7 @@ public class CsvParser
         // either the schema is empty or reorder columns flag is set
         String name;
         CsvSchema.Builder builder = _schema.rebuild().clearColumns();
+        final int maxColumns = _schema.getMaxColumns();
         int count = 0;
 
         final boolean trimHeaderNames = Feature.TRIM_HEADER_SPACES.enabledIn(_formatFeatures);
@@ -980,8 +987,8 @@ public class CsvParser
             } else {
                 builder.addColumn(name);
             }
-            if (++count > MAX_COLUMNS) {
-                _reportError("Too many header columns: maximum of "+MAX_COLUMNS+" allowed");
+            if (++count > maxColumns) {
+                _reportError("Too many header columns: maximum of "+maxColumns+" allowed");
             }
         }
 
