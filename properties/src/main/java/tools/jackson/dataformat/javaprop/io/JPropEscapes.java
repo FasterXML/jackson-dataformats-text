@@ -80,14 +80,21 @@ public class JPropEscapes
         final int[] esc = sValueEscapes;
         int i = 0;
 
-        // little bit different here; we scan to ensure nothing to escape
-        while (true) {
-            char c = value.charAt(i);
-            if ((c > 0xFF) || esc[c] != 0) {
-                break;
-            }
-            if (++i == end) {
-                return null; // write as-is
+        // A leading space must be escaped as "\ ", or it is lost when the value is
+        //   read back: leading whitespace after the key/value separator is skipped.
+        //   Spaces elsewhere in a value need no escaping, so only the leading one is
+        //   a special case here (unlike keys, where every space is escaped).
+        final boolean leadingSpace = (value.charAt(0) == ' ');
+        if (!leadingSpace) {
+            // little bit different here; we scan to ensure nothing to escape
+            while (true) {
+                char c = value.charAt(i);
+                if ((c > 0xFF) || esc[c] != 0) {
+                    break;
+                }
+                if (++i == end) {
+                    return null; // write as-is
+                }
             }
         }
         // if not real work
@@ -95,7 +102,15 @@ public class JPropEscapes
         for (int j = 0; j < i; ++j) {
             sb.append(value.charAt(j));
         }
-        _appendWithEscapes(sb, value, esc, i);
+        // Escape the leading space; a single escaped space is enough, since it stops
+        // the reader from skipping leading whitespace, so later spaces are preserved.
+        if (leadingSpace) {
+            sb.append('\\').append(' ');
+            i = 1;
+        }
+        if (i < end) {
+            _appendWithEscapes(sb, value, esc, i);
+        }
         return sb;
     }
     
