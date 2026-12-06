@@ -198,7 +198,7 @@ public abstract class JavaPropsGenerator
                 _basePath.append(sep);
             }
         }
-        _appendPropertyName(_basePath, name);
+        _appendPropertyName(_basePath, _escapePathSeparators(name));
         return this;
     }
 
@@ -210,6 +210,85 @@ public abstract class JavaPropsGenerator
 
     protected abstract void _appendPropertyName(StringBuilder path, String name);
 
+    /**
+     * Helper method for escaping occurrences of the path separator within a
+     * property name using {@link JavaPropsSchema#pathSeparatorEscapeChar()},
+     * so that {@link tools.jackson.dataformat.javaprop.util.JPropPathSplitter}
+     * reads the name back as a single path segment. A separator preceded by
+     * {@code n} escape characters is written with {@code 2n+1} escape
+     * characters, as the splitter takes an even number of escape characters
+     * before a separator as escaping each other, not the separator.
+     *<p>
+     * Applies to {@link java.util.Properties} output as well, since the escape
+     * character is handled when splitting keys, not by {@code Properties.load()}.
+     *
+     * @param name Property name to escape
+     *
+     * @return Name with path separators escaped; {@code name} as-is if
+     *    escape character is not configured or there is nothing to escape
+     *
+     * @since 3.4
+     */
+    protected String _escapePathSeparators(String name)
+    {
+        final char esc = _schema.pathSeparatorEscapeChar();
+        if (esc == 0) {
+            return name;
+        }
+        final String sepStr = _schema.pathSeparator();
+        // escaping is only supported for single-character separators
+        if (sepStr.length() != 1) {
+            return name;
+        }
+        final char sep = sepStr.charAt(0);
+        if (name.indexOf(sep) < 0) {
+            return name;
+        }
+        final int len = name.length();
+        StringBuilder sb = new StringBuilder(len + 8);
+        int escCount = 0;
+        for (int i = 0; i < len; ++i) {
+            char c = name.charAt(i);
+            if (c == sep) {
+                for (int j = 0; j <= escCount; ++j) {
+                    sb.append(esc);
+                }
+                escCount = 0;
+            } else if (c == esc) {
+                ++escCount;
+            } else {
+                escCount = 0;
+            }
+            sb.append(c);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Helper method called when a container value is started for a property, to
+     * double up escape characters the property name ends with: path separator
+     * appended before names (or indexes) of contained values would otherwise be
+     * read as escaped by the trailing escape character.
+     *
+     * @since 3.4
+     */
+    protected void _appendTrailingEscapes()
+    {
+        final char esc = _schema.pathSeparatorEscapeChar();
+        if ((esc == 0) || !_streamWriteContext.inObject()
+                || (_schema.pathSeparator().length() != 1)) {
+            return;
+        }
+        final String name = _streamWriteContext.currentName();
+        int count = 0;
+        for (int i = name.length(); (--i >= 0) && (name.charAt(i) == esc); ) {
+            ++count;
+        }
+        if (count > 0) {
+            _appendPropertyName(_basePath, String.valueOf(esc).repeat(count));
+        }
+    }
+
     /*
     /**********************************************************************
     /* Public API: structural output
@@ -219,6 +298,10 @@ public abstract class JavaPropsGenerator
     @Override
     public JsonGenerator writeStartArray() throws JacksonException {
         _verifyValueWrite("start an array");
+        // escaping only matters if path separator follows (not index marker)
+        if (!_schema.writeIndexUsingMarkers()) {
+            _appendTrailingEscapes();
+        }
         _streamWriteContext = _streamWriteContext.createChildArrayContext(null,
                 _basePath.length());
         streamWriteConstraints().validateNestingDepth(_streamWriteContext.getNestingDepth());
@@ -228,6 +311,10 @@ public abstract class JavaPropsGenerator
     @Override
     public JsonGenerator writeStartArray(Object currValue) throws JacksonException {
         _verifyValueWrite("start an array");
+        // escaping only matters if path separator follows (not index marker)
+        if (!_schema.writeIndexUsingMarkers()) {
+            _appendTrailingEscapes();
+        }
         _streamWriteContext = _streamWriteContext.createChildArrayContext(currValue,
                 _basePath.length());
         streamWriteConstraints().validateNestingDepth(_streamWriteContext.getNestingDepth());
@@ -246,6 +333,7 @@ public abstract class JavaPropsGenerator
     @Override
     public JsonGenerator writeStartObject() throws JacksonException {
         _verifyValueWrite("start an object");
+        _appendTrailingEscapes();
         _streamWriteContext = _streamWriteContext.createChildObjectContext(null, _basePath.length());
         streamWriteConstraints().validateNestingDepth(_streamWriteContext.getNestingDepth());
         return this;
@@ -254,6 +342,7 @@ public abstract class JavaPropsGenerator
     @Override
     public JsonGenerator writeStartObject(Object forValue) throws JacksonException {
         _verifyValueWrite("start an object");
+        _appendTrailingEscapes();
         _streamWriteContext = _streamWriteContext.createChildObjectContext(forValue, _basePath.length());
         streamWriteConstraints().validateNestingDepth(_streamWriteContext.getNestingDepth());
         return this;
