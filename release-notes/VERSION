@@ -20,6 +20,11 @@ implementations)
   for error locations (redact source content by default)
  (fix by @cowtowncoder)
 
+#798: (properties) `JavaPropsGenerator` does not escape path separator in
+  property names, so output written with `pathSeparatorEscapeChar` does not
+  read back
+ (reported, fix by @Support-itecz)
+
 3.3.0 (07-Nov-2026)
 
 #699: (csv) Ability to modify columns in `CsvSchema.Builder` by name

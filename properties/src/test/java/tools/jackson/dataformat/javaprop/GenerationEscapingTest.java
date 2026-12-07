@@ -57,8 +57,8 @@ System.err.println("-> "+sw);
         assertEquals("key=multi\\nline\n", MAPPER.writeValueAsString(input));
     }
 
-    // [dataformats-text#169]: path separator escape char must be applied when
-    // writing too, so that output reads back with the same structure
+    // [dataformats-text#798]: path separator escape char (added for #169) must be
+    // applied when writing too, so that output reads back with the same structure
     @Test
     public void testPathSeparatorEscaping() throws Exception
     {
