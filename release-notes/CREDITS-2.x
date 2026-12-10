@@ -374,3 +374,8 @@ Caio Vinicius (@caiocv18)
 
 * Fixed #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
  (2.23.1)
+
+@AmirWilayah
+
+* Contributed #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+ (2.24.0)
