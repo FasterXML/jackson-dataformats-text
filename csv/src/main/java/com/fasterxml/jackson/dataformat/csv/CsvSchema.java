@@ -164,9 +164,8 @@ public class CsvSchema
     public final static char[] DEFAULT_LINEFEED = "\n".toCharArray();
 
     /**
-     * Default upper bound on the number of columns a header line may define
-     * (and, with {@code INSERT_NULLS_FOR_MISSING_COLUMNS}, the number of nulls
-     * inserted per short row): {@value}. Same value historically enforced by
+     * Default upper bound on the number of columns a header line read from
+     * input may define: {@value}. Same value historically enforced by
      * {@code CsvParser.MAX_COLUMNS}; override per-schema with
      * {@link #withMaxColumns(int)}.
      *
@@ -497,7 +496,8 @@ public class CsvSchema
             _lineSeparator = src._lineSeparator;
             _nullValue = src._nullValue;
             _anyPropertyName = src._anyPropertyName;
-            _maxColumns = src._maxColumns;
+            // Use accessor, not field: schema deserialized from pre-2.24 has 0 here
+            _maxColumns = src.getMaxColumns();
         }
 
         /**
@@ -991,9 +991,9 @@ public class CsvSchema
         }
 
         /**
-         * Sets the maximum number of columns a header line may define (and, with
-         * {@code INSERT_NULLS_FOR_MISSING_COLUMNS}, the number of nulls inserted
-         * per short row). Defaults to {@link CsvSchema#DEFAULT_MAX_COLUMNS}.
+         * Sets the maximum number of columns a header line read from input may
+         * define; see {@link CsvSchema#withMaxColumns(int)} for details.
+         * Defaults to {@link CsvSchema#DEFAULT_MAX_COLUMNS}.
          *
          * @param max Maximum number of header columns to allow; must be at least 1
          *
@@ -1576,11 +1576,18 @@ public class CsvSchema
 
     /**
      * Mutant factory method for constructing a schema that enforces the given
-     * upper bound on the number of columns a header line may define. This bounds
+     * upper bound on the number of columns a header line read from input may
+     * define. When the column count comes from the header line, this also bounds
      * the per-row null expansion done when
-     * {@link CsvParser.Feature#INSERT_NULLS_FOR_MISSING_COLUMNS} is enabled and
-     * the column count comes from the input's header line. Applies to all header
-     * paths: schema built from the header, reordered, and skipped.
+     * {@link CsvParser.Feature#INSERT_NULLS_FOR_MISSING_COLUMNS} is enabled.
+     *<p>
+     * The limit is only checked while reading a header line, when the schema
+     * is built from it (empty schema, or column reordering enabled) or the
+     * header is skipped (schema has columns, no reordering). It is not checked
+     * with {@link #withStrictHeaders(boolean) strict headers}, which require the
+     * header to match the schema's columns exactly, and it does not apply to
+     * columns defined explicitly in the schema itself (nor to the nulls
+     * inserted for them).
      *
      * @param max Maximum number of header columns to allow; must be at least 1.
      *   Defaults to {@link #DEFAULT_MAX_COLUMNS} ({@value #DEFAULT_MAX_COLUMNS}).
@@ -1873,6 +1880,7 @@ public class CsvSchema
         sb.append(", header? ").append(usesHeader());
         sb.append(", skipFirst? ").append(skipsFirstDataRow());
         sb.append(", comments? ").append(allowsComments());
+        sb.append(", maxColumns=").append(getMaxColumns());
         sb.append(", any-properties? ");
         String anyProp = getAnyPropertyName();
         if (anyProp == null) {

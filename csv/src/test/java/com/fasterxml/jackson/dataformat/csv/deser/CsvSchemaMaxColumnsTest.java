@@ -1,6 +1,7 @@
 package com.fasterxml.jackson.dataformat.csv.deser;
 
 import java.io.*;
+import java.util.Collections;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -179,6 +180,47 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
             back = (CsvSchema) in.readObject();
         }
         assertEquals(LIMIT, back.getMaxColumns());
+    }
+
+    // A schema deserialized from a pre-2.24 version has `_maxColumns` of 0 (field
+    // did not exist); it must behave as the default, including through rebuild(),
+    // which is what CsvParser does when building a schema from the header line
+    @Test
+    public void testPre224SchemaWithZeroMaxColumns() throws Exception
+    {
+        // withHeader() carries the 0 over, as for any withXxx() on such a schema
+        CsvSchema legacy = new LegacySchema().withHeader();
+        assertEquals(CsvSchema.DEFAULT_MAX_COLUMNS, legacy.getMaxColumns());
+        assertEquals(CsvSchema.DEFAULT_MAX_COLUMNS, legacy.rebuild().build().getMaxColumns());
+
+        ObjectReader r = MAPPER.readerFor(Map.class).with(legacy);
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_header(LIMIT + 1) + "x\n")) {
+            Map<String, Object> row = it.nextValue();
+            assertEquals("x", row.get("c0"));
+            assertFalse(it.hasNextValue());
+        }
+    }
+
+    @Test
+    public void testToStringIncludesMaxColumns() throws Exception
+    {
+        assertTrue(CsvSchema.emptySchema().toString()
+                .contains("maxColumns=" + CsvSchema.DEFAULT_MAX_COLUMNS));
+        assertTrue(CsvSchema.emptySchema().withMaxColumns(LIMIT).toString()
+                .contains("maxColumns=" + LIMIT));
+    }
+
+    // Emulates the state of a CsvSchema deserialized from pre-2.24 bytes
+    @SuppressWarnings("serial")
+    static class LegacySchema extends CsvSchema {
+        LegacySchema() {
+            super(new Column[0], 0,
+                    DEFAULT_COLUMN_SEPARATOR, DEFAULT_QUOTE_CHAR, DEFAULT_ESCAPE_CHAR,
+                    DEFAULT_LINEFEED, DEFAULT_ARRAY_ELEMENT_SEPARATOR,
+                    DEFAULT_NULL_VALUE, Collections.<String, Column>emptyMap(),
+                    DEFAULT_ANY_PROPERTY_NAME,
+                    0);
+        }
     }
 
     private final static int DEFAULT_MAX_PLUS = CsvSchema.DEFAULT_MAX_COLUMNS + 1;
