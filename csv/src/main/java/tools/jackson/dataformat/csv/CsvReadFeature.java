@@ -120,14 +120,20 @@ public enum CsvReadFeature
      * NOTE: when the schema is built from a header line read from input
      * (for example {@code CsvSchema.emptySchema().withHeader()}), the number
      * of columns -- and so the number of {@code null}s inserted for each short
-     * row -- is controlled by the input. Header column count is limited
-     * (to 99,999 columns), but processing untrusted content with this feature
-     * enabled can still produce a number of tokens much larger than the input
-     * size: consider limiting it with
+     * row -- is controlled by the input. Header column count is limited, by
+     * default to {@link CsvSchema#DEFAULT_MAX_COLUMNS} (99,999) columns; the
+     * limit may be lowered (or raised) per schema with
+     * {@link CsvSchema#withMaxColumns(int)}. Even so, processing untrusted
+     * content with this feature enabled can produce a number of tokens much
+     * larger than the input size: consider limiting it with
      * {@link tools.jackson.core.StreamReadConstraints.Builder#maxTokenCount(long)}.
      * Note that this limit applies to the total number of tokens in the whole
      * document (all rows), not per row, so it needs to be set high enough
      * for the largest legitimate input.
+     *<p>
+     * Alternatively (since 3.1.10) a lower header column limit set with
+     * {@link CsvSchema#withMaxColumns(int)} rejects an oversized header
+     * before any per-row expansion happens.
      *<p>
      * Feature is disabled by default.
      */

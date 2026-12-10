@@ -21,6 +21,8 @@ implementations)
  (fix by @caiocv18)
 #793: (csv) Header column limit violation reported as "Internal error"
  (contributed by @AmirWilayah)
+#795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+ (contributed by @AmirWilayah)
 
 3.1.9 (24-Nov-2026)
 
