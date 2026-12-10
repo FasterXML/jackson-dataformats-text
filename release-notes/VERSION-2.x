@@ -14,6 +14,11 @@ Active Maintainers:
 === Releases ===
 ------------------------------------------------------------------------
 
+2.24.0 (not yet released)
+
+#795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+ (contributed by @AmirWilayah)
+
 2.23.1 (not yet released)
 
 #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
