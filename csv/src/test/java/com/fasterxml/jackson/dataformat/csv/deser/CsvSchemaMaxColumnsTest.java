@@ -260,6 +260,49 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
         }
     }
 
+    // Limit does not restrict columns the schema itself defines: a header matching
+    // the schema is accepted, even if schema has more columns than the limit
+    @Test
+    public void testSchemaColumnsAboveLimitOnSkippedHeader() throws Exception
+    {
+        final int count = LIMIT * 2;
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(_schemaWithColumns(count).withHeader().withMaxColumns(LIMIT));
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_header(count) + "x\n")) {
+            assertEquals("x", it.nextValue().get("c0"));
+            assertFalse(it.hasNextValue());
+        }
+        // but still bounded: one more than schema defines fails
+        _verifyTooManyColumns(r, _header(count + 1), count);
+    }
+
+    @Test
+    public void testSchemaColumnsAboveLimitOnReorderedHeader() throws Exception
+    {
+        final int count = LIMIT * 2;
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(_schemaWithColumns(count).withHeader().withColumnReordering(true)
+                        .withMaxColumns(LIMIT));
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_header(count) + "x\n")) {
+            assertEquals("x", it.nextValue().get("c0"));
+            assertFalse(it.hasNextValue());
+        }
+        _verifyTooManyColumns(r, _header(count + 1), count);
+    }
+
+    // Builder field set to non-positive value (bypassing `setMaxColumns()`)
+    // means "default", not failure
+    @Test
+    public void testBuilderWithNonPositiveMaxColumnsField() throws Exception
+    {
+        CsvSchema.Builder b = new CsvSchema.Builder() {
+            {
+                _maxColumns = 0;
+            }
+        };
+        assertEquals(CsvSchema.DEFAULT_MAX_COLUMNS, b.build().getMaxColumns());
+    }
+
     // A schema deserialized from a pre-2.24 version has `_maxColumns` of 0 (field
     // did not exist); it must behave as the default, including through rebuild(),
     // which is what CsvParser does when building a schema from the header line
@@ -312,12 +355,24 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
     }
 
     private void _verifyTooManyColumns(ObjectReader r, String header) throws Exception {
+        _verifyTooManyColumns(r, header, LIMIT);
+    }
+
+    private void _verifyTooManyColumns(ObjectReader r, String header, int limit) throws Exception {
         try (MappingIterator<Map<String, Object>> it = r.readValues(header + "x\n")) {
             it.nextValue();
             fail("Should not pass with header: " + header.trim());
         } catch (StreamReadException e) {
-            verifyException(e, "Too many header columns: maximum of " + LIMIT + " allowed");
+            verifyException(e, "Too many header columns: maximum of " + limit + " allowed");
         }
+    }
+
+    private static CsvSchema _schemaWithColumns(int columns) {
+        CsvSchema.Builder b = CsvSchema.builder();
+        for (int i = 0; i < columns; ++i) {
+            b.addColumn("c" + i);
+        }
+        return b.build();
     }
 
     private static String _headerWithTrailingComma(int columns) {

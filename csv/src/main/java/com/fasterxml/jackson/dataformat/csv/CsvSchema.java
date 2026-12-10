@@ -1014,7 +1014,10 @@ public class CsvSchema
                     _columnSeparator, _quoteChar, _escapeChar,
                     _lineSeparator, _arrayElementSeparator,
                     _nullValue, _anyPropertyName);
-            return (_maxColumns == DEFAULT_MAX_COLUMNS) ? schema : schema.withMaxColumns(_maxColumns);
+            // Non-positive value (not settable via `setMaxColumns()`) means "default",
+            // same as with `CsvSchema.getMaxColumns()`
+            return ((_maxColumns == DEFAULT_MAX_COLUMNS) || (_maxColumns < 1))
+                    ? schema : schema.withMaxColumns(_maxColumns);
         }
 
         protected void _checkIndex(int index) {
@@ -1156,7 +1159,11 @@ public class CsvSchema
     }
 
     /**
-     * @deprecated Since 2.24 use variant that also takes {@code maxColumns}
+     * @deprecated Since 2.24 use variant that also takes {@code maxColumns}.
+     *   Note that this constructor sets {@code maxColumns} to
+     *   {@link #DEFAULT_MAX_COLUMNS}: subclasses that use it to implement
+     *   {@code withXxx()} methods lose any limit set with
+     *   {@link #withMaxColumns(int)}.
      */
     @Deprecated // since 2.24
     protected CsvSchema(Column[] columns, int features,
@@ -1585,9 +1592,10 @@ public class CsvSchema
      * is built from it (empty schema, or column reordering enabled) or the
      * header is skipped (schema has columns, no reordering). It is not checked
      * with {@link #withStrictHeaders(boolean) strict headers}, which require the
-     * header to match the schema's columns exactly, and it does not apply to
-     * columns defined explicitly in the schema itself (nor to the nulls
-     * inserted for them).
+     * header to match the schema's columns exactly. It does not restrict
+     * columns defined explicitly in the schema itself (nor the nulls inserted
+     * for them): if the schema defines more columns than the limit, a header
+     * line may have as many columns as the schema defines.
      *
      * @param max Maximum number of header columns to allow; must be at least 1.
      *   Defaults to {@link #DEFAULT_MAX_COLUMNS} ({@value #DEFAULT_MAX_COLUMNS}).

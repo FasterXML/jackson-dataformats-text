@@ -962,7 +962,8 @@ public class CsvParser
                     _reportError(String.format("Extra header column \"%s\"", name));
                 }
             } else {
-                final int maxColumns = _schema.getMaxColumns();
+                // Limit never lower than number of columns schema itself defines
+                final int maxColumns = Math.max(_schema.getMaxColumns(), schemaColumnCount);
                 // With ALLOW_TRAILING_COMMA, one extra (empty) name is allowed:
                 // it is not a column, so must not count against the limit
                 final boolean allowTrailingComma = Feature.ALLOW_TRAILING_COMMA.enabledIn(_formatFeatures);
@@ -994,7 +995,8 @@ public class CsvParser
         // either the schema is empty or reorder columns flag is set
         String name;
         CsvSchema.Builder builder = _schema.rebuild().clearColumns();
-        final int maxColumns = _schema.getMaxColumns();
+        // Limit never lower than number of columns schema itself defines (if any)
+        final int maxColumns = Math.max(_schema.getMaxColumns(), schemaColumnCount);
         // With ALLOW_TRAILING_COMMA, one extra (empty) name is allowed: it is
         // dropped below, so limit is re-checked after that
         final boolean allowTrailingComma = Feature.ALLOW_TRAILING_COMMA.enabledIn(_formatFeatures);
@@ -1003,6 +1005,10 @@ public class CsvParser
 
         final boolean trimHeaderNames = Feature.TRIM_HEADER_SPACES.enabledIn(_formatFeatures);
         while ((name = _reader.nextString()) != null) {
+            // Check before adding, so no more than `maxNames` columns are created
+            if (++count > maxNames) {
+                _reportTooManyHeaderColumns(maxColumns);
+            }
             // one more thing: always trim names, regardless of config settings
             // [dataformats-text#31]: Allow disabling of trimming
             if (trimHeaderNames) {
@@ -1014,9 +1020,6 @@ public class CsvParser
                 builder.addColumn(name, prev.getType());
             } else {
                 builder.addColumn(name);
-            }
-            if (++count > maxNames) {
-                _reportTooManyHeaderColumns(maxColumns);
             }
         }
 
