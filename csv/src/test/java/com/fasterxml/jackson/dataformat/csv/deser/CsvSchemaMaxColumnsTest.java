@@ -182,6 +182,84 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
         assertEquals(LIMIT, back.getMaxColumns());
     }
 
+    // With ALLOW_TRAILING_COMMA (enabled by default), the empty name after a
+    // trailing comma is not a column, so it must not count against the limit
+    @Test
+    public void testTrailingCommaAtLimit() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(CsvSchema.emptySchema().withHeader().withMaxColumns(LIMIT));
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_headerWithTrailingComma(LIMIT) + "x\n")) {
+            Map<String, Object> row = it.nextValue();
+            assertEquals("x", row.get("c0"));
+            assertFalse(row.containsKey(""));
+            assertFalse(it.hasNextValue());
+        }
+    }
+
+    @Test
+    public void testTrailingCommaOverLimit() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(CsvSchema.emptySchema().withHeader().withMaxColumns(LIMIT));
+        _verifyTooManyColumns(r, _headerWithTrailingComma(LIMIT + 1));
+    }
+
+    // The one extra name allowed for a trailing comma must actually be empty
+    @Test
+    public void testTrailingCommaAllowanceNotForNonEmptyName() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(CsvSchema.emptySchema().withHeader().withMaxColumns(LIMIT));
+        _verifyTooManyColumns(r, _header(LIMIT + 1));
+    }
+
+    // Without ALLOW_TRAILING_COMMA the trailing empty name is a column, and counts
+    @Test
+    public void testTrailingCommaCountsWhenFeatureDisabled() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(CsvSchema.emptySchema().withHeader().withMaxColumns(LIMIT))
+                .without(CsvParser.Feature.ALLOW_TRAILING_COMMA);
+        _verifyTooManyColumns(r, _headerWithTrailingComma(LIMIT));
+    }
+
+    // Same for the skip path (schema has columns, no reordering)
+    @Test
+    public void testTrailingCommaAtLimitOnSkippedHeader() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class).with(_skipSchema());
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_headerWithTrailingComma(LIMIT) + "x\n")) {
+            Map<String, Object> row = it.nextValue();
+            assertEquals("x", row.get("c0"));
+            assertFalse(it.hasNextValue());
+        }
+    }
+
+    @Test
+    public void testTrailingCommaOverLimitOnSkippedHeader() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class).with(_skipSchema());
+        _verifyTooManyColumns(r, _headerWithTrailingComma(LIMIT + 1));
+        _verifyTooManyColumns(r, _header(LIMIT + 1));
+    }
+
+    // Allowance for the trailing empty name must not overflow at the maximum limit
+    @Test
+    public void testTrailingCommaWithMaxIntLimit() throws Exception
+    {
+        ObjectReader r = MAPPER.readerFor(Map.class)
+                .with(CsvSchema.emptySchema().withHeader().withMaxColumns(Integer.MAX_VALUE));
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_headerWithTrailingComma(3) + "x\n")) {
+            assertEquals("x", it.nextValue().get("c0"));
+        }
+        r = MAPPER.readerFor(Map.class).with(CsvSchema.builder().addColumn("c0").build()
+                .withHeader().withMaxColumns(Integer.MAX_VALUE));
+        try (MappingIterator<Map<String, Object>> it = r.readValues(_headerWithTrailingComma(3) + "x\n")) {
+            assertEquals("x", it.nextValue().get("c0"));
+        }
+    }
+
     // A schema deserialized from a pre-2.24 version has `_maxColumns` of 0 (field
     // did not exist); it must behave as the default, including through rebuild(),
     // which is what CsvParser does when building a schema from the header line
@@ -224,6 +302,28 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
     }
 
     private final static int DEFAULT_MAX_PLUS = CsvSchema.DEFAULT_MAX_COLUMNS + 1;
+
+    private static CsvSchema _skipSchema() {
+        return CsvSchema.builder()
+                .addColumn("c0")
+                .build()
+                .withHeader()
+                .withMaxColumns(LIMIT);
+    }
+
+    private void _verifyTooManyColumns(ObjectReader r, String header) throws Exception {
+        try (MappingIterator<Map<String, Object>> it = r.readValues(header + "x\n")) {
+            it.nextValue();
+            fail("Should not pass with header: " + header.trim());
+        } catch (StreamReadException e) {
+            verifyException(e, "Too many header columns: maximum of " + LIMIT + " allowed");
+        }
+    }
+
+    private static String _headerWithTrailingComma(int columns) {
+        String h = _header(columns);
+        return h.substring(0, h.length() - 1) + ",\n";
+    }
 
     private static String _header(int columns) {
         StringBuilder sb = new StringBuilder(columns * 7);

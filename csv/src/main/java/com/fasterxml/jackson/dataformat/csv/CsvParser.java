@@ -919,6 +919,11 @@ public class CsvParser
     /**********************************************************
      */
 
+    // @since 2.24
+    private void _reportTooManyHeaderColumns(int maxColumns) throws IOException {
+        _reportError("Too many header columns: maximum of "+maxColumns+" allowed");
+    }
+
     /**
      * Method called to process the expected header line
      */
@@ -958,11 +963,28 @@ public class CsvParser
                 }
             } else {
                 final int maxColumns = _schema.getMaxColumns();
-                int allowed = maxColumns;
-                while (_reader.nextString() != null) {
+                // With ALLOW_TRAILING_COMMA, one extra (empty) name is allowed:
+                // it is not a column, so must not count against the limit
+                final boolean allowTrailingComma = Feature.ALLOW_TRAILING_COMMA.enabledIn(_formatFeatures);
+                final long maxNames = allowTrailingComma ? (maxColumns + 1L) : maxColumns;
+                final boolean trimHeaderNames = Feature.TRIM_HEADER_SPACES.enabledIn(_formatFeatures);
+                int count = 0;
+                String name;
+                String lastName = null;
+                while ((name = _reader.nextString()) != null) {
                     // If we don't care about validation, just skip. But protect against infinite loop
-                    if (--allowed < 0) {
-                        _reportError("Too many header columns: maximum of "+maxColumns+" allowed");
+                    if (++count > maxNames) {
+                        _reportTooManyHeaderColumns(maxColumns);
+                    }
+                    lastName = name;
+                }
+                // extra name was allowed above only if it is the trailing empty one
+                if (count > maxColumns) {
+                    if (trimHeaderNames) {
+                        lastName = lastName.trim();
+                    }
+                    if (!lastName.isEmpty()) {
+                        _reportTooManyHeaderColumns(maxColumns);
                     }
                 }
             }
@@ -973,6 +995,10 @@ public class CsvParser
         String name;
         CsvSchema.Builder builder = _schema.rebuild().clearColumns();
         final int maxColumns = _schema.getMaxColumns();
+        // With ALLOW_TRAILING_COMMA, one extra (empty) name is allowed: it is
+        // dropped below, so limit is re-checked after that
+        final boolean allowTrailingComma = Feature.ALLOW_TRAILING_COMMA.enabledIn(_formatFeatures);
+        final long maxNames = allowTrailingComma ? (maxColumns + 1L) : maxColumns;
         int count = 0;
 
         final boolean trimHeaderNames = Feature.TRIM_HEADER_SPACES.enabledIn(_formatFeatures);
@@ -989,14 +1015,17 @@ public class CsvParser
             } else {
                 builder.addColumn(name);
             }
-            if (++count > maxColumns) {
-                _reportError("Too many header columns: maximum of "+maxColumns+" allowed");
+            if (++count > maxNames) {
+                _reportTooManyHeaderColumns(maxColumns);
             }
         }
 
         // [dataformats-text#204]: Drop trailing empty name if so instructed
-        if (CsvParser.Feature.ALLOW_TRAILING_COMMA.enabledIn(_formatFeatures)) {
+        if (allowTrailingComma) {
             builder.dropLastColumnIfEmpty();
+            if (builder.size() > maxColumns) {
+                _reportTooManyHeaderColumns(maxColumns);
+            }
         }
 
         // Ok: did we get any  columns?
