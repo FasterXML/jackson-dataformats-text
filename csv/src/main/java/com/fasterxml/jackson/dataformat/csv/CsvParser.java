@@ -31,9 +31,9 @@ public class CsvParser
 {
     // @since 2.9.9: just to protect against bugs, DoS, limit number of column defs we may read
     // NOTE: package-private (not public API) to allow access from tests.
-    // Value also mentioned in Javadoc of `Feature.INSERT_NULLS_FOR_MISSING_COLUMNS`:
-    // update that if changing it.
     // Default header-column limit; per-schema override via CsvSchema.withMaxColumns(int) (2.24).
+    // Javadoc of `Feature.INSERT_NULLS_FOR_MISSING_COLUMNS` refers to it as
+    // `CsvSchema.DEFAULT_MAX_COLUMNS`: update that if this is no longer the case.
     final static int MAX_COLUMNS = CsvSchema.DEFAULT_MAX_COLUMNS;
 
     /**
@@ -169,18 +169,20 @@ public class CsvParser
          * NOTE: when the schema is built from a header line read from input
          * (for example {@code CsvSchema.emptySchema().withHeader()}), the number
          * of columns -- and so the number of {@code null}s inserted for each short
-         * row -- is controlled by the input. Header column count is limited
-         * (to 99,999 columns), but processing untrusted content with this feature
-         * enabled can still produce a number of tokens much larger than the input
-         * size: consider limiting it with
+         * row -- is controlled by the input. Header column count is limited, by
+         * default to {@link CsvSchema#DEFAULT_MAX_COLUMNS} (99,999) columns; the
+         * limit may be lowered (or raised) per schema with
+         * {@link CsvSchema#withMaxColumns(int)}. Even so, processing untrusted
+         * content with this feature enabled can produce a number of tokens much
+         * larger than the input size: consider limiting it with
          * {@link com.fasterxml.jackson.core.StreamReadConstraints.Builder#maxTokenCount(long)}.
          * Note that this limit applies to the total number of tokens in the whole
          * document (all rows), not per row, so it needs to be set high enough
          * for the largest legitimate input.
          *<p>
-         * Alternatively (since 2.24) the header column count itself may be bounded
-         * with {@link CsvSchema#withMaxColumns(int)}, which rejects an oversized
-         * header before any per-row expansion happens.
+         * Alternatively (since 2.24) a lower header column limit set with
+         * {@link CsvSchema#withMaxColumns(int)} rejects an oversized header
+         * before any per-row expansion happens.
          *<p>
          * Feature is disabled by default.
          *
