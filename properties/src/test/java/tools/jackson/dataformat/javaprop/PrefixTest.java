@@ -1,5 +1,6 @@
 package tools.jackson.dataformat.javaprop;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
 
@@ -25,6 +26,48 @@ public class PrefixTest extends ModuleTestBase
         FiveMinuteUser result2 = _mapFrom(MAPPER.reader(JavaPropsSchema.emptySchema().withPrefix("org.o2")), INPUT, FiveMinuteUser.class, false);
         assertEquals("Alice", result2.firstName);
         assertEquals("Black", result2.lastName);
+    }
+
+    // Prefix does not depend on path separator or index marker, so it has to be
+    // honored for every splitter type, not just the default one that has both
+    @Test
+    public void testPrefixParsingWithoutIndexMarker() throws Exception {
+        _verifyPrefixFiltered(JavaPropsSchema.emptySchema()
+                        .withPrefix("org.o1")
+                        .withoutIndexMarker(),
+                "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n");
+    }
+
+    @Test
+    public void testPrefixParsingWithMultiCharPathSeparator() throws Exception {
+        _verifyPrefixFiltered(JavaPropsSchema.emptySchema()
+                        .withPrefix("org/o1")
+                        .withPathSeparator("//")
+                        .withoutIndexMarker(),
+                "org/o1//firstName=Bob\norg/o2//firstName=Alice\njunk=AQIDBA==\n");
+    }
+
+    // With no path separator the prefix is used as-is (same as on generation side)
+    @Test
+    public void testPrefixParsingWithoutPathSeparator() throws Exception {
+        _verifyPrefixFiltered(JavaPropsSchema.emptySchema()
+                        .withPrefix("org.o1.")
+                        .withoutPathSeparator(),
+                "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n");
+    }
+
+    @Test
+    public void testPrefixParsingWithoutSeparatorOrIndexMarker() throws Exception {
+        _verifyPrefixFiltered(JavaPropsSchema.emptySchema()
+                        .withPrefix("org.o1.")
+                        .withoutPathSeparator()
+                        .withoutIndexMarker(),
+                "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n");
+    }
+
+    private void _verifyPrefixFiltered(JavaPropsSchema schema, String input) throws Exception {
+        Map<?,?> result = MAPPER.reader(schema).forType(Map.class).readValue(input);
+        assertEquals(Collections.singletonMap("firstName", "Bob"), result);
     }
 
     @Test
