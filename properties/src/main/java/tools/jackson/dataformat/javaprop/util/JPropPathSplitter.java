@@ -24,19 +24,25 @@ public abstract class JPropPathSplitter
         String sep = schema.pathSeparator();
         final Markers indexMarker = schema.indexMarker();
 
+        final JPropPathSplitter splitter;
+
         // First: index marker in use?
         if (indexMarker == null) { // nope, only path separator, if anything
             // and if no separator, can use bogus "splitter":
-            return pathOnlySplitter(schema);
+            splitter = pathOnlySplitter(schema);
+        } else if (sep.isEmpty()) {
+            // Yes, got index marker to use. But separator?
+            splitter = new IndexOnlySplitter(schema.parseSimpleIndexes(), indexMarker);
+        } else {
+            // NOTE: prefix passed as "null" since it is applied by
+            // `PrefixSkippingSplitter` below, same as for every other splitter
+            splitter = new FullSplitter(sep, schema.parseSimpleIndexes(),
+                    indexMarker,
+                    pathOnlySplitter(schema),
+                    null);
         }
-        // Yes, got index marker to use. But separator?
-        if (sep.isEmpty()) {
-            return new IndexOnlySplitter(schema.parseSimpleIndexes(), indexMarker);
-        }
-        return new FullSplitter(sep, schema.parseSimpleIndexes(),
-                indexMarker,
-                pathOnlySplitter(schema),
-                schema.prefix());
+        // [dataformats-text#100]: optional prefix to limit entries to bind
+        return PrefixSkippingSplitter.construct(splitter, schema.prefix(), sep);
     }
 
     private static JPropPathSplitter pathOnlySplitter(JavaPropsSchema schema)
@@ -113,6 +119,54 @@ public abstract class JPropPathSplitter
     /* Implementations
     /**********************************************************************
      */
+
+    /**
+     * Decorator that implements optional {@link JavaPropsSchema#prefix()}:
+     * entries with a key that does not start with the prefix are skipped, and
+     * the prefix is removed from the key before the actual splitter sees it.
+     * Used for all splitter types, since prefix is independent of path
+     * separator and index marker settings.
+     *
+     * @since 3.4
+     */
+    public static class PrefixSkippingSplitter extends JPropPathSplitter
+    {
+        protected final JPropPathSplitter _splitter;
+
+        /**
+         * Prefix to strip, including trailing path separator (if any).
+         */
+        protected final String _prefix;
+
+        protected PrefixSkippingSplitter(JPropPathSplitter splitter, String prefix) {
+            super(false);
+            _splitter = splitter;
+            _prefix = prefix;
+        }
+
+        /**
+         * @return Given splitter as-is if there is no prefix to strip; otherwise
+         *    splitter decorated to strip the prefix
+         */
+        public static JPropPathSplitter construct(JPropPathSplitter splitter,
+                String prefix, String pathSeparator)
+        {
+            if (prefix == null || prefix.isEmpty()) {
+                return splitter;
+            }
+            return new PrefixSkippingSplitter(splitter, prefix + pathSeparator);
+        }
+
+        @Override
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
+        {
+            if (!key.startsWith(_prefix)) {
+                return null;
+            }
+            return _splitter.splitAndAdd(parent, key.substring(_prefix.length()), value);
+        }
+    }
 
     /**
      * "No-op" implementation that does no splitting and simply adds entries
