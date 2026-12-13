@@ -14,7 +14,7 @@ Active Maintainers:
 === Releases ===
 ------------------------------------------------------------------------
 
-2.23.1 (not yet released)
+2.23.1 (12-Dec-2026)
 
 #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
  (reported by @cowtowncoder)
