@@ -58,6 +58,11 @@ No changes since 2.22.0
   value `"nullValue"`
  (requested by Dmitry B)
 
+2.21.10 (12-Dec-2026)
+
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
+
 2.21.9 (24-Nov-2026)
 
 No changes since 2.21.8
