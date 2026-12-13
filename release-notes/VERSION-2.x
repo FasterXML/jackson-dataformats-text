@@ -214,6 +214,11 @@ No changes since 2.19.0
 #554: (csv) Enforce, document thread-safety of `CsvSchema`
  (requested by Gili T)
 
+2.18.13 (12-Dec-2026)
+
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
+
 2.18.12 (17-Oct-2026)
 
 No changes since 2.18.11
