@@ -22,6 +22,14 @@ public class CsvGenerator extends GeneratorBase
     
     private final static CsvSchema EMPTY_SCHEMA = CsvSchema.emptySchema();
 
+    /**
+     * Maximum number of characters of a value included in an exception message,
+     * to keep messages of bound length.
+     *
+     * @since 3.4
+     */
+    private final static int MAX_ERROR_VALUE_LEN = 200;
+
     /*
     /**********************************************************************
     /* Configuration
@@ -1024,6 +1032,7 @@ public class CsvGenerator extends GeneratorBase
     }
 
     protected void _addToArray(String value) {
+        _verifyArrayElement(value);
         if (_arrayElements > 0) {
             _arrayContents.append(_arraySeparator);
         }
@@ -1032,6 +1041,7 @@ public class CsvGenerator extends GeneratorBase
     }
     
     protected void _addToArray(char[] value) {
+        _verifyArrayElement(value, 0, value.length);
         if (_arrayElements > 0) {
             _arrayContents.append(_arraySeparator);
         }
@@ -1043,11 +1053,60 @@ public class CsvGenerator extends GeneratorBase
      * @since 3.3
      */
     protected void _addToArray(char[] value, int offset, int len) {
+        _verifyArrayElement(value, offset, len);
         if (_arrayElements > 0) {
             _arrayContents.append(_arraySeparator);
         }
         ++_arrayElements;
         _arrayContents.append(value, offset, len);
+    }
+
+    /**
+     * Elements of an array cell are written out joined with the array element
+     * separator and split back on it by {@code CsvParser}, and there is no escaping
+     * for an element that contains the separator: such an element would be read back
+     * as two elements. Called before the element is appended, so that a rejected
+     * value leaves the accumulated cell unchanged.
+     *
+     * @since 3.4
+     */
+    private void _verifyArrayElement(String value) throws JacksonException {
+        if (value.indexOf(_arraySeparator) >= 0) {
+            _reportArrayElementSeparator(value);
+        }
+    }
+
+    /**
+     * {@code char[]} variant of {@link #_verifyArrayElement(String)}; scans in place
+     * so no String is constructed for the common case of a valid element.
+     *
+     * @since 3.4
+     */
+    private void _verifyArrayElement(char[] value, int offset, int len) throws JacksonException {
+        final String sep = _arraySeparator;
+        final int sepLen = sep.length();
+        final char sepFirst = sep.charAt(0);
+
+        for (int i = offset, last = offset + len - sepLen; i <= last; ++i) {
+            if (value[i] == sepFirst) {
+                int j = 1;
+                while ((j < sepLen) && (value[i+j] == sep.charAt(j))) {
+                    ++j;
+                }
+                if (j == sepLen) {
+                    _reportArrayElementSeparator(new String(value, offset, len));
+                }
+            }
+        }
+    }
+
+    private void _reportArrayElementSeparator(String value) throws JacksonException {
+        if (value.length() > MAX_ERROR_VALUE_LEN) {
+            value = value.substring(0, MAX_ERROR_VALUE_LEN) + "[truncated]";
+        }
+        _reportCsvWriteError(String.format(
+"Array element #%d contains the array element separator (\"%s\") and cannot be escaped: value \"%s\" would be read back as multiple elements",
+                _arrayElements, _arraySeparator, value));
     }
 
     /**
