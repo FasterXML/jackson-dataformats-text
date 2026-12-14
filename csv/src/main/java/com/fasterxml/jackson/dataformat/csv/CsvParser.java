@@ -590,11 +590,23 @@ public class CsvParser
     @Override
     public void close() throws IOException {
         if (!isClosed()) {
-            _reader.close();
-            _ioContext.close();
+            _closeReader();
             // 30-May-2025, tatu: was missing before 2.20
             if (JsonParser.Feature.CLEAR_CURRENT_TOKEN_ON_CLOSE.enabledIn(_features)) {
                 _currToken = null;
+            }
+        }
+    }
+
+    // Used both at end-of-input and by close(): the IOContext (and its
+    // BufferRecycler) must be released also when the reader is closed at
+    // end-of-input, or when closing it fails
+    private void _closeReader() throws IOException {
+        if (!_reader.isClosed()) {
+            try {
+                _reader.close();
+            } finally {
+                _ioContext.close();
             }
         }
     }
@@ -839,7 +851,7 @@ public class CsvParser
         case STATE_MISSING_VALUE:
             return _updateToken(_handleMissingValue());
         case STATE_DOC_END:
-            _reader.close();
+            _closeReader();
             if (_parsingContext.inRoot()) {
                 return null;
             }
