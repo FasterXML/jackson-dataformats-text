@@ -11,6 +11,7 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.dataformat.csv.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 // Tests for verifying that it is possible to write "simple" arrays
 // (ones with scalar serializations) as CSV
@@ -117,6 +118,78 @@ public class ArrayWriteTest extends ModuleTestBase
                 .trim();
         // gets quoted due to white space
         assertEquals("foo,\"1 2 3\",stuff", csv);
+    }
+
+    @JsonPropertyOrder({"id", "values"})
+    static class StringArrayEntry {
+        public String id;
+        public String[] values;
+
+        public StringArrayEntry(String id, String... v) {
+            this.id = id;
+            values = v;
+        }
+    }
+
+    // Array elements are joined with the array element separator and split back on
+    // it when read, so an element that contains the separator must not be written
+    // out as if it were two elements
+    @Test
+    public void testArrayElementWithSeparator() throws Exception
+    {
+        StringArrayEntry input = new StringArrayEntry("foo", "user;admin", "guest");
+        try {
+            String csv = MAPPER.writerWithSchemaFor(StringArrayEntry.class)
+                    .writeValueAsString(input);
+            fail("Should not pass, got: "+csv);
+        } catch (CsvWriteException e) {
+            verifyException(e, "contains the array element separator");
+            verifyException(e, "user;admin");
+        }
+    }
+
+    @Test
+    public void testArrayElementWithMultiCharSeparator() throws Exception
+    {
+        CsvSchema schema = CsvSchema.builder()
+                .addColumn("id")
+                .addArrayColumn("values", "||")
+                .build();
+        StringArrayEntry input = new StringArrayEntry("foo", "a||b");
+        try {
+            String csv = MAPPER.writer(schema).writeValueAsString(input);
+            fail("Should not pass, got: "+csv);
+        } catch (CsvWriteException e) {
+            verifyException(e, "contains the array element separator");
+        }
+        // but a single pipe is fine
+        assertEquals("foo,a|b",
+                MAPPER.writer(schema)
+                    .writeValueAsString(new StringArrayEntry("foo", "a|b"))
+                    .trim());
+    }
+
+    @Test
+    public void testCharArrayElementWithSeparator() throws Exception
+    {
+        CsvSchema schema = CsvSchema.builder()
+                .addColumn("id")
+                .addArrayColumn("values", ";")
+                .build();
+        StringWriter sw = new StringWriter();
+        JsonGenerator g = MAPPER.writer(schema).createGenerator(sw);
+        g.writeStartObject();
+        g.writeName("id");
+        g.writeString("foo");
+        g.writeName("values");
+        g.writeStartArray();
+        try {
+            g.writeString("xxa;byy".toCharArray(), 2, 3);
+            fail("Should not pass");
+        } catch (CsvWriteException e) {
+            verifyException(e, "contains the array element separator");
+            verifyException(e, "a;b");
+        }
     }
 
     @Test
