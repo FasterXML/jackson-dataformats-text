@@ -1,7 +1,11 @@
 package tools.jackson.dataformat.javaprop;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 
@@ -51,5 +55,51 @@ System.err.println("-> "+sw);
         input = new HashMap<>();
         input.put("key", "multi\nline");
         assertEquals("key=multi\\nline\n", MAPPER.writeValueAsString(input));
+    }
+
+    // [dataformats-text#798]: path separator escape char (added for #169) must be
+    // applied when writing too, so that output reads back with the same structure
+    @Test
+    public void testPathSeparatorEscaping() throws Exception
+    {
+        final JavaPropsSchema schema = JavaPropsSchema.emptySchema()
+                .withPathSeparatorEscapeChar('~');
+        Map<String,Object> input = new LinkedHashMap<>();
+        input.put("x.y", "first");
+        // escape char before separator in name: needs odd number of escapes
+        input.put("a~.b", "second");
+        // name ending in escape char, followed by nested content
+        input.put("k~", Collections.singletonMap("c", "third"));
+        input.put("list~", Arrays.asList("fourth", "fifth"));
+
+        String props = MAPPER.writer(schema).writeValueAsString(input);
+        assertEquals("x~.y=first\n"
+                +"a~~~.b=second\n"
+                +"k~~.c=third\n"
+                +"list~~.1=fourth\n"
+                +"list~~.2=fifth\n", props);
+        Map<?,?> result = MAPPER.readerFor(Map.class).with(schema).readValue(props);
+        assertEquals(input, result);
+    }
+
+    // Same for `Properties`-backed output, with backslash as escape char
+    @Test
+    public void testPathSeparatorEscapingToProperties() throws Exception
+    {
+        final JavaPropsSchema schema = JavaPropsSchema.emptySchema()
+                .withPathSeparatorEscapeChar('\\');
+        Map<String,Object> input = new LinkedHashMap<>();
+        input.put("x.y", "first");
+        input.put("k\\", Collections.singletonMap("c", "second"));
+
+        JavaPropsMapper mapper = newPropertiesMapper();
+        Properties props = mapper.writeValueAsProperties(input, schema);
+        assertEquals("first", props.getProperty("x\\.y"));
+        assertEquals("second", props.getProperty("k\\\\.c"));
+        assertEquals(input, mapper.readPropertiesAs(props, schema, Map.class));
+
+        // and when written as text, Properties escaping applies on top
+        assertEquals("x\\\\.y=first\n"
+                +"k\\\\\\\\.c=second\n", mapper.writer(schema).writeValueAsString(input));
     }
 }
