@@ -82,9 +82,11 @@ jobs:
       shell: bash
       run: find ~/.m2/repository/tools/jackson ~/.m2/repository/com/fasterxml/jackson -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} + 2>/dev/null || true
     # 2.x parent pom (unlike 3.x one) does not attach JaCoCo agent, so do it here:
-    # without it tests record no coverage data and `jacoco:report` below is a no-op
+    # without it tests record no coverage data and `jacoco:report` below is a no-op.
+    # Only for the release leg, which reports coverage: instrumentation enlarges stack
+    # frames, which can overflow the stack in tests of deeply nested input
     - name: Build
-      run: ./mvnw -B -q -ff -ntp jacoco:prepare-agent verify
+      run: ./mvnw -B -q -ff -ntp ${{ matrix.release_build && 'jacoco:prepare-agent' || '' }} verify
     - name: Extract project Maven version
       id: projectVersion
       # Read straight from the pom (`yq` is preinstalled on runners): running
