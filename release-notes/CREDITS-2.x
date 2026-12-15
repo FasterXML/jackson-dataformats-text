@@ -379,3 +379,9 @@ Caio Vinicius (@caiocv18)
 
 * Contributed #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
  (2.24.0)
+
+Francesco Nigro (@franz1981)
+
+* Reported, contributed fix for #814: (csv) `CsvParser` does not return its
+  `BufferRecycler` to the pool after reaching end-of-input
+ (2.24.0)
