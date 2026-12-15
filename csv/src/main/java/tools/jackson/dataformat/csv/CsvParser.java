@@ -515,11 +515,8 @@ public class CsvParser
         case STATE_MISSING_VALUE:
             return _updateToken(_handleMissingValue());
         case STATE_DOC_END:
-            try {
-                _reader.close();
-            } catch (IOException e) {
-                throw _wrapIOFailure(e);
-            }
+            // Close parser, not just reader, to release `BufferRecycler` too
+            close();
             if (_streamReadContext.inRoot()) {
                 return null;
             }
