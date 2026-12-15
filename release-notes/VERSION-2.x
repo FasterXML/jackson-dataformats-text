@@ -18,6 +18,9 @@ Active Maintainers:
 
 #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
  (contributed by @AmirWilayah)
+#814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
+  after reaching end-of-input
+ (reported, fix contributed by @franz1981)
 
 2.23.1 (12-Dec-2026)
 
