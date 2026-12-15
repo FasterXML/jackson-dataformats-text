@@ -2,6 +2,7 @@ package tools.jackson.dataformat.yaml;
 
 import java.io.*;
 import java.math.BigInteger;
+import java.util.BitSet;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
@@ -139,6 +140,8 @@ public class YAMLParser extends ParserBase
      * consumed and no more events can be requested.
      */
     protected boolean _emittingSyntheticEmptyObject;
+
+    protected BitSet _yamlSetDepths;
 
     /**
      * Patterns for matching YAML's notation for Infinity and NaN values.
@@ -374,20 +377,12 @@ public class YAMLParser extends ParserBase
             return _updateTokenToNull();
         }
 
+        if (_isInYamlSet() && _streamReadContext.getEntryCount() > 0) {
+            _skipSetEntryValue();
+        }
+
         while (true /*_yamlParser.hasNext()*/) {
-            Event evt;
-            try {
-                evt = nextEvent();
-            } catch (org.snakeyaml.engine.v2.exceptions.YamlEngineException e) {
-                throw new JacksonYAMLParseException(this, e.getMessage(), e);
-            } catch (NumberFormatException e) {
-                // 12-Jan-2024, tatu: As per https://bugs.chromium.org/p/oss-fuzz/issues/detail?id=63274
-                //    we seem to have unhandled case by SnakeYAML
-                throw _constructReadException(String.format(
-                        "Malformed Number token: failed to tokenize due to (%s): %s",
-                        e.getClass().getName(), e.getMessage()),
-                        e);
-            }
+            Event evt = _nextEvent();
             // is null ok? Assume it is, for now, consider to be same as end-of-doc
             if (evt == null) {
                 _currentAnchor = Optional.empty();
@@ -439,7 +434,10 @@ public class YAMLParser extends ParserBase
                     return _updateToken(JsonToken.PROPERTY_NAME);
                 }
             } else if (_streamReadContext.inArray()) {
-                _streamReadContext.valueRead();
+                final Event.ID id = evt.getEventId();
+                if (id != Event.ID.Comment && id != Event.ID.MappingEnd && id != Event.ID.SequenceEnd) {
+                    _streamReadContext.valueRead();
+                }
             }
 
             _currentAnchor = Optional.empty();
@@ -457,12 +455,27 @@ public class YAMLParser extends ParserBase
                     Optional<Mark> m = evt.getStartMark();
                     MappingStartEvent map = (MappingStartEvent) evt;
                     _currentAnchor = map.getAnchor();
-                    _streamReadContext = _streamReadContext.createChildObjectContext(
-                            m.map(mark -> mark.getLine()).orElse(0), m.map(mark -> mark.getColumn()).orElse(0));
+                    int line = m.map(mark -> mark.getLine()).orElse(0);
+                    int col = m.map(mark -> mark.getColumn()).orElse(0);
+                    if (Tag.SET.getValue().equals(map.getTag().orElse(null))) {
+                        _streamReadContext = _streamReadContext.createChildArrayContext(line, col);
+                        _streamReadConstraints.validateNestingDepth(_streamReadContext.getNestingDepth());
+                        if (_yamlSetDepths == null) {
+                            _yamlSetDepths = new BitSet();
+                        }
+                        _yamlSetDepths.set(_streamReadContext.getNestingDepth());
+                        return _updateToken(JsonToken.START_ARRAY);
+                    }
+                    _streamReadContext = _streamReadContext.createChildObjectContext(line, col);
                     _streamReadConstraints.validateNestingDepth(_streamReadContext.getNestingDepth());
                     return _updateToken(JsonToken.START_OBJECT);
 
                 case MappingEnd:
+                    if (_isInYamlSet()) {
+                        _yamlSetDepths.clear(_streamReadContext.getNestingDepth());
+                        _streamReadContext = _streamReadContext.getParent();
+                        return _updateToken(JsonToken.END_ARRAY);
+                    }
                     // actually error; can not have map-end here
                     _reportError("Not expecting END_OBJECT but a value");
 
@@ -476,7 +489,7 @@ public class YAMLParser extends ParserBase
                     return _updateToken(JsonToken.START_ARRAY);
 
                 case SequenceEnd:
-                    if (!_streamReadContext.inArray()) { // sanity check is optional, but let's do it for now
+                    if (!_streamReadContext.inArray() || _isInYamlSet()) {
                         _reportMismatchedEndMarker(']', '}');
                     }
                     _streamReadContext = _streamReadContext.getParent();
@@ -535,6 +548,53 @@ public class YAMLParser extends ParserBase
 
     protected Event nextEvent() {
         return _yamlParser.next();
+    }
+
+    private Event _nextEvent() throws JacksonException {
+        try {
+            return nextEvent();
+        } catch (org.snakeyaml.engine.v2.exceptions.YamlEngineException e) {
+            throw new JacksonYAMLParseException(this, e.getMessage(), e);
+        } catch (NumberFormatException e) {
+            // 12-Jan-2024, tatu: As per https://bugs.chromium.org/p/oss-fuzz/issues/detail?id=63274
+            //    we seem to have unhandled case by SnakeYAML
+            throw _constructReadException(String.format(
+                    "Malformed Number token: failed to tokenize due to (%s): %s",
+                    e.getClass().getName(), e.getMessage()),
+                    e);
+        }
+    }
+
+    private boolean _isInYamlSet() {
+        return _yamlSetDepths != null && _yamlSetDepths.get(_streamReadContext.getNestingDepth());
+    }
+
+    private void _skipSetEntryValue() throws JacksonException {
+        while (true) {
+            Event evt = _nextEvent();
+            if (evt == null) {
+                _reportError("Unexpected end-of-input in YAML !!set entry");
+            }
+            if (evt.getEventId() == Event.ID.Comment) {
+                continue;
+            }
+            _lastEvent = evt;
+            if (evt instanceof ScalarEvent se && _isNullScalar(se)) {
+                return;
+            }
+            _reportError("YAML !!set entry must have null value, got: " + evt);
+        }
+    }
+
+    private boolean _isNullScalar(ScalarEvent se) {
+        Optional<String> tag = se.getTag();
+        if (tag.filter(t -> !t.equals("!")).isEmpty()) {
+            String value = se.getValue();
+            boolean plain = se.getImplicit().canOmitTagInPlainScalar();
+            return (plain && (value.isEmpty() || "~".equals(value)))
+                    || _yamlResolver.resolve(value, plain) == Tag.NULL;
+        }
+        return Tag.NULL.getValue().equals(tag.get());
     }
 
     protected JsonToken _decodeScalar(ScalarEvent scalar) throws JacksonException
