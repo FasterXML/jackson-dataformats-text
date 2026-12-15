@@ -95,3 +95,8 @@ Tomas Hugec (@polyoxidonium)
  * Reported #657: (csv) CSV header validation ignores `ACCEPT_CASE_INSENSITIVE_PROPERTIES`:
    add `CsvReadFeature.CASE_INSENSITIVE_HEADERS`
   (3.2.0)
+
+Francesco Nigro (@franz1981)
+ * Reported, contributed fix for #816: (yaml) `YAMLFactory` takes an extra
+   `BufferRecycler` from the pool per parser and never gives it back
+  (3.2.5)

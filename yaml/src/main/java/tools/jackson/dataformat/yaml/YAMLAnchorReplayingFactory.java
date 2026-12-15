@@ -52,7 +52,7 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
     @Override
     protected YAMLAnchorReplayingParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt, InputStream in) {
         return new YAMLAnchorReplayingParser(readCtxt, ioCtxt,
-                _getBufferRecycler(),
+                ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -62,7 +62,7 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
     @Override
     protected YAMLAnchorReplayingParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt, Reader r) {
         return new YAMLAnchorReplayingParser(readCtxt, ioCtxt,
-                _getBufferRecycler(),
+                ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -73,7 +73,7 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
     protected YAMLAnchorReplayingParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
                                        char[] data, int offset, int len,
                                        boolean recyclable) {
-        return new YAMLAnchorReplayingParser(readCtxt, ioCtxt, _getBufferRecycler(),
+        return new YAMLAnchorReplayingParser(readCtxt, ioCtxt, ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -83,7 +83,7 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
     @Override
     protected YAMLAnchorReplayingParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
                                        byte[] data, int offset, int len) {
-        return new YAMLAnchorReplayingParser(readCtxt, ioCtxt, _getBufferRecycler(),
+        return new YAMLAnchorReplayingParser(readCtxt, ioCtxt, ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
