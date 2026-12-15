@@ -122,8 +122,8 @@ public class CaseInsensitiveHeader657Test extends ModuleTestBase
         }
     }
 
-    // Header columns differing only by case resolve to the same schema column
-    // with CASE_INSENSITIVE_HEADERS, so they must count as duplicates
+    // [dataformats-text#823]: header columns differing only by case resolve to the
+    // same schema column with CASE_INSENSITIVE_HEADERS, so they must count as duplicates
     @Test
     public void testCaseInsensitiveDuplicateHeaderColumns() throws Exception
     {

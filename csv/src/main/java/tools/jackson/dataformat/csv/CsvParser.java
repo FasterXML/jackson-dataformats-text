@@ -712,9 +712,9 @@ public class CsvParser
             CsvSchema.Column prev = caseInsensitive
                     ? _schema.columnIgnoreCase(name)
                     : _schema.column(name);
-            // [dataformats-text#327]: check for duplicate column names; use the name
-            // the column gets in the schema, as case-insensitive matching may map
-            // different header names to the same column
+            // [dataformats-text#327]: check for duplicate column names
+            // [dataformats-text#823]: use the name the column gets in the schema, as
+            // case-insensitive matching may map different header names to one column
             if (failOnDupHeaders
                     && !seenNames.add((prev != null) ? prev.getName() : name)) {
                 _reportCsvReadError(String.format(
