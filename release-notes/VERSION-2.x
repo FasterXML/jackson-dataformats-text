@@ -14,6 +14,22 @@ Active Maintainers:
 === Releases ===
 ------------------------------------------------------------------------
 
+2.24.0 (not yet released)
+
+#795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+ (contributed by @AmirWilayah)
+#814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
+  after reaching end-of-input
+ (reported, fix contributed by @franz1981)
+
+2.23.1 (12-Dec-2026)
+
+#781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
+ (reported by @cowtowncoder)
+ (fix by @caiocv18)
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
+
 2.23.0 (07-Nov-2026)
 
 #663: (toml) TOML parser: int64 max value parsed as truncated long
@@ -83,6 +99,15 @@ No changes since 2.22.0
 #601: (csv) Reader should allow separating plain `nullValue` and quoted
   value `"nullValue"`
  (requested by Dmitry B)
+
+2.21.10 (12-Dec-2026)
+
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
+
+2.21.9 (24-Nov-2026)
+
+No changes since 2.21.8
 
 2.21.8 (17-Oct-2026)
 
@@ -196,6 +221,11 @@ No changes since 2.19.0
  (contributed by @pjfanning)
 #554: (csv) Enforce, document thread-safety of `CsvSchema`
  (requested by Gili T)
+
+2.18.13 (12-Dec-2026)
+
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
 
 2.18.12 (17-Oct-2026)
 

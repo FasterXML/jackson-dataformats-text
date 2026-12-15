@@ -94,26 +94,38 @@ public class YAMLAnchorReplayingParser extends YAMLParser
 
     /**
      * @deprecated Since 3.3 use
-     *   {@link #YAMLAnchorReplayingParser(ObjectReadContext, IOContext, BufferRecycler, int, int, LoadSettings, Reader, boolean)}
+     *   {@link #YAMLAnchorReplayingParser(ObjectReadContext, IOContext, int, int, LoadSettings, Reader, boolean)}
      *   instead
      */
     @Deprecated // since 3.3
     public YAMLAnchorReplayingParser(ObjectReadContext readCtxt, IOContext ioCtxt, BufferRecycler br,
                       int streamReadFeatures, int formatFeatures,
                       LoadSettings loadSettings, Reader reader) {
-        this(readCtxt, ioCtxt, br, streamReadFeatures, formatFeatures, loadSettings, reader, false);
+        this(readCtxt, ioCtxt, streamReadFeatures, formatFeatures, loadSettings, reader, false);
+    }
+
+    /**
+     * @deprecated Since 3.4 use
+     *   {@link #YAMLAnchorReplayingParser(ObjectReadContext, IOContext, int, int, LoadSettings, Reader, boolean)}
+     *   instead: {@code BufferRecycler} passed is not used
+     */
+    @Deprecated // since 3.4
+    public YAMLAnchorReplayingParser(ObjectReadContext readCtxt, IOContext ioCtxt, BufferRecycler br,
+                      int streamReadFeatures, int formatFeatures,
+                      LoadSettings loadSettings, Reader reader, boolean ownsReader) {
+        this(readCtxt, ioCtxt, streamReadFeatures, formatFeatures, loadSettings, reader, ownsReader);
     }
 
     /**
      * @param ownsReader Whether {@code reader} was constructed by Jackson (and hence must
      *    always be closed), or provided by the caller
      *
-     * @since 3.3
+     * @since 3.4
      */
-    public YAMLAnchorReplayingParser(ObjectReadContext readCtxt, IOContext ioCtxt, BufferRecycler br,
+    public YAMLAnchorReplayingParser(ObjectReadContext readCtxt, IOContext ioCtxt,
                       int streamReadFeatures, int formatFeatures,
                       LoadSettings loadSettings, Reader reader, boolean ownsReader) {
-        super(readCtxt, ioCtxt, br, streamReadFeatures, formatFeatures, loadSettings, reader, ownsReader);
+        super(readCtxt, ioCtxt, streamReadFeatures, formatFeatures, loadSettings, reader, ownsReader);
     }
 
     private void finishContext(AnchorContext context) throws StreamConstraintsException {
