@@ -19,6 +19,9 @@ implementations)
 #792: (csv, toml, yaml) Honor `StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION`
   for error locations (redact source content by default)
  (fix by @cowtowncoder)
+#820: (csv) `CsvParser` does not close itself (or release its `BufferRecycler`)
+  at end-of-input
+ (fix by @cowtowncoder)
 
 3.3.1 (13-Dec-2026)
 

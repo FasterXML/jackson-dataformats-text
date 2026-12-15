@@ -12,8 +12,8 @@ import tools.jackson.dataformat.csv.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// The BufferRecycler must go back to the pool also when the parser is closed
-// after reaching end-of-input, and when closing the input fails
+// The BufferRecycler must go back to the pool also when the parser
+// reaches end-of-input, and when closing the input fails
 public class ParserReleaseRecyclerTest extends ModuleTestBase
 {
     private final RecyclerPool<BufferRecycler> pool = JsonRecyclerPools.newConcurrentDequePool();
@@ -25,6 +25,15 @@ public class ParserReleaseRecyclerTest extends ModuleTestBase
         try (JsonParser p = mapper.createParser("a,b\nc,d\n")) {
             while (p.nextToken() != null) { }
         }
+        assertEquals(1, pool.pooledCount());
+    }
+
+    @Test
+    public void testRecyclerReleasedAtEndOfInput() throws Exception
+    {
+        JsonParser p = mapper.createParser("a,b\nc,d\n");
+        while (p.nextToken() != null) { }
+        assertTrue(p.isClosed());
         assertEquals(1, pool.pooledCount());
     }
 
