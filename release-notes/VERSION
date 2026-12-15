@@ -14,6 +14,12 @@ implementations)
 === Releases ===
 ------------------------------------------------------------------------
 
+3.1.11 (not yet released)
+
+#816: (yaml) `YAMLFactory` takes an extra `BufferRecycler` from the pool
+  per parser and never gives it back
+ (reported, fix contributed by @franz1981)
+
 3.1.10 (13-Dec-2026)
 
 #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck

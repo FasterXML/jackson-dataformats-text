@@ -237,7 +237,7 @@ public class YAMLFactory
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             InputStream in) {
         return new YAMLParser(readCtxt, ioCtxt,
-                _getBufferRecycler(),
+                ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -248,7 +248,7 @@ public class YAMLFactory
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             Reader r) {
         return new YAMLParser(readCtxt, ioCtxt,
-                _getBufferRecycler(), 
+                ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -259,7 +259,7 @@ public class YAMLFactory
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             char[] data, int offset, int len,
             boolean recyclable) {
-        return new YAMLParser(readCtxt, ioCtxt, _getBufferRecycler(),
+        return new YAMLParser(readCtxt, ioCtxt, ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -269,7 +269,7 @@ public class YAMLFactory
     @Override
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             byte[] data, int offset, int len) {
-        return new YAMLParser(readCtxt, ioCtxt, _getBufferRecycler(),
+        return new YAMLParser(readCtxt, ioCtxt, ioCtxt.bufferRecycler(),
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
