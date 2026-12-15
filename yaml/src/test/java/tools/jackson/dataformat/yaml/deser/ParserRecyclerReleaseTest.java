@@ -1,5 +1,7 @@
 package tools.jackson.dataformat.yaml.deser;
 
+import java.io.ByteArrayInputStream;
+import java.io.StringReader;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -57,8 +59,8 @@ public class ParserRecyclerReleaseTest extends ModuleTestBase
             while (p.nextToken() != null) { }
         }
         mapper.readValue(doc.getBytes("UTF-8"), Map.class);
-        mapper.readValue(new java.io.ByteArrayInputStream(doc.getBytes("UTF-8")), Map.class);
-        mapper.readValue(new java.io.StringReader(doc), Map.class);
+        mapper.readValue(new ByteArrayInputStream(doc.getBytes("UTF-8")), Map.class);
+        mapper.readValue(new StringReader(doc), Map.class);
         // one BufferRecycler per parser, and each one given back
         assertEquals(5, pool.acquired.get(), "BufferRecyclers taken from the pool");
         assertEquals(5, pool.released.get(), "BufferRecyclers given back to the pool");
