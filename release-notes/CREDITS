@@ -111,3 +111,8 @@ Caio Vinicius (@caiocv18)
 @AmirWilayah
  * Contributed #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
   (3.3.1)
+
+Francesco Nigro (@franz1981)
+ * Reported, contributed fix for #816: (yaml) `YAMLFactory` takes an extra
+   `BufferRecycler` from the pool per parser and never gives it back
+  (3.3.2)
