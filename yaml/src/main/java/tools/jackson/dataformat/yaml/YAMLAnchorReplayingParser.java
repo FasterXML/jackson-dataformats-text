@@ -35,6 +35,30 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     }
 
     /**
+     * State of one Object or Array that has been started, but not yet ended, in the
+     * event stream handed to the caller; needed to apply merge key precedence
+     * (see {@link #filterEvent}).
+     */
+    private static class Scope {
+        /**
+         * Property names already emitted for this Object, or {@code null} if this
+         * is an Array.
+         */
+        public final Set<String> names;
+
+        /**
+         * Whether the next scalar emitted at this level is a property name; always
+         * {@code false} for an Array.
+         */
+        public boolean expectName;
+
+        public Scope(boolean isObject) {
+            names = isObject ? new HashSet<>() : null;
+            expectName = isObject;
+        }
+    }
+
+    /**
      *  the maximum number of events that can be replayed
      */
     public static final int MAX_EVENTS = 9999;
@@ -91,6 +115,23 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      * keeps track of the global depth of nested collections
      */
     private int globalDepth = 0;
+
+    /**
+     * Objects and Arrays started but not yet ended in the event stream handed to the
+     * caller, innermost first. The Object of a merge key is inlined, so its entries
+     * appear here as entries of the Object that merges it.
+     *
+     * @since 3.4
+     */
+    private final ArrayDeque<Scope> scopeStack = new ArrayDeque<>();
+
+    /**
+     * While an entry of a merged Object is being dropped, the number of Objects and
+     * Arrays of its value that are still open; {@code -1} when nothing is dropped.
+     *
+     * @since 3.4
+     */
+    private int mergeSkipDepth = -1;
 
     /**
      * @deprecated Since 3.3 use
@@ -162,7 +203,72 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                 }
             }
         }
+        if (mergeSkipDepth >= 0) { // dropping the rest of a merged entry
+            if (event instanceof CollectionStartEvent) {
+                ++mergeSkipDepth;
+            } else if (event instanceof CollectionEndEvent) {
+                if (--mergeSkipDepth == 0) { // value complete
+                    mergeSkipDepth = -1;
+                }
+            } else if (mergeSkipDepth == 0) { // scalar value: entry complete
+                mergeSkipDepth = -1;
+            }
+            return null;
+        }
+        // Merge key precedence: an entry taken from the merged Object must not replace
+        // one the merging Object defines itself, no matter where `<<` sits in it.
+        // Entries defined after `<<` win by being emitted later; entries defined before
+        // it are protected here.
+        if (!mergeStack.isEmpty()
+                && (event instanceof ScalarEvent scalar)
+                && (globalDepth == mergeStack.peek())) {
+            Scope scope = scopeStack.peek();
+            if ((scope != null) && (scope.names != null) && scope.expectName
+                    && scope.names.contains(scalar.getValue())) {
+                mergeSkipDepth = 0; // and drop its value as well
+                return null;
+            }
+        }
         return event;
+    }
+
+    /**
+     * Keeps {@link #scopeStack} in step with the events handed to the caller: the
+     * property names of each open Object are what merge key precedence is decided on
+     * (see {@link #filterEvent}).
+     *
+     * @since 3.4
+     */
+    private void trackEmitted(Event event) {
+        if (event instanceof MappingStartEvent) {
+            scopeStack.push(new Scope(true));
+        } else if (event instanceof SequenceStartEvent) {
+            scopeStack.push(new Scope(false));
+        } else if (event instanceof CollectionEndEvent) {
+            scopeStack.poll();
+            valueEmitted();
+        } else if (event instanceof ScalarEvent scalar) {
+            Scope scope = scopeStack.peek();
+            if ((scope != null) && (scope.names != null) && scope.expectName) {
+                scope.names.add(scalar.getValue());
+                scope.expectName = false;
+            } else {
+                valueEmitted();
+            }
+        }
+    }
+
+    /**
+     * Called once a value is complete: the enclosing Object, if any, expects a property
+     * name next.
+     *
+     * @since 3.4
+     */
+    private void valueEmitted() {
+        Scope scope = scopeStack.peek();
+        if ((scope != null) && (scope.names != null)) {
+            scope.expectName = true;
+        }
     }
 
     protected void recordEvent(Event event) {
@@ -189,7 +295,14 @@ public class YAMLAnchorReplayingParser extends YAMLParser
         return nextEvent(true);
     }
 
-    // @since 3.1.1
+    /**
+     * @param recordEvents Whether the event returned is part of the stream handed to
+     *    the caller, and so has to be recorded for enclosing anchors and counted
+     *    towards merge key precedence; {@code false} only for the lookahead of a
+     *    {@code <<} key, whose Object start event the caller of that lookahead drops
+     *
+     * @since 3.1.1
+     */
     protected Event nextEvent(boolean recordEvents) {
         // 2.21.6 / 3.1.6: merge keys used to be followed by recursing into this method,
         //   which let a document with deeply nested `<<` keys exhaust the stack (with
@@ -200,6 +313,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                 Event event = filterEvent(trackDepth(refEvents.removeFirst()));
                 if (event != null) {
                     if (recordEvents) {
+                        trackEmitted(event);
                         recordEvent(event);
                     }
                     return event;
@@ -240,6 +354,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                         finishContext(context);
                     }
                     // no need to record this event as it was handled above
+                    if (recordEvents) {
+                        trackEmitted(event);
+                    }
                     return event;
                 }
             }
@@ -266,6 +383,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
             }
 
             if (recordEvents) {
+                trackEmitted(event);
                 recordEvent(event);
             }
             return event;
