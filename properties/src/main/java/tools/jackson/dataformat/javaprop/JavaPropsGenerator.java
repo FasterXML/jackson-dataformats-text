@@ -280,12 +280,12 @@ public abstract class JavaPropsGenerator
             return;
         }
         final String name = _streamWriteContext.currentName();
-        int count = 0;
-        for (int i = name.length(); (--i >= 0) && (name.charAt(i) == esc); ) {
-            ++count;
+        int start = name.length();
+        while ((start > 0) && (name.charAt(start - 1) == esc)) {
+            --start;
         }
-        if (count > 0) {
-            _appendPropertyName(_basePath, String.valueOf(esc).repeat(count));
+        if (start < name.length()) {
+            _appendPropertyName(_basePath, name.substring(start));
         }
     }
 
@@ -297,15 +297,7 @@ public abstract class JavaPropsGenerator
 
     @Override
     public JsonGenerator writeStartArray() throws JacksonException {
-        _verifyValueWrite("start an array");
-        // escaping only matters if path separator follows (not index marker)
-        if (!_schema.writeIndexUsingMarkers()) {
-            _appendTrailingEscapes();
-        }
-        _streamWriteContext = _streamWriteContext.createChildArrayContext(null,
-                _basePath.length());
-        streamWriteConstraints().validateNestingDepth(_streamWriteContext.getNestingDepth());
-        return this;
+        return writeStartArray(null);
     }
 
     @Override
@@ -332,11 +324,7 @@ public abstract class JavaPropsGenerator
 
     @Override
     public JsonGenerator writeStartObject() throws JacksonException {
-        _verifyValueWrite("start an object");
-        _appendTrailingEscapes();
-        _streamWriteContext = _streamWriteContext.createChildObjectContext(null, _basePath.length());
-        streamWriteConstraints().validateNestingDepth(_streamWriteContext.getNestingDepth());
-        return this;
+        return writeStartObject(null);
     }
 
     @Override
