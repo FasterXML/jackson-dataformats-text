@@ -1339,8 +1339,6 @@ public class CsvEncoder
         // 20-Dec-2026, tatu: [dataformats-text#778] NOTE: must be checked regardless
         //   of quoting mode: loose content scan only catches '#' if `_cfgMinSafeChar`
         //   happens to exceed it (not the case with, say, tab as column separator)
-        //   and an unquoted leading '#' would make the row be skipped as a comment
-        //   line when read back
         if (_cfgAllowsComments && (columnIndex == 0)
                 && (length > 0) && (first == '#')) {
             return true;
