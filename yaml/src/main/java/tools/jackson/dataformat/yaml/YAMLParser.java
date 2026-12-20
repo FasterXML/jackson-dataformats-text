@@ -157,7 +157,7 @@ public class YAMLParser extends ParserBase
 
     /**
      * @deprecated Since 3.3 use
-     *   {@link #YAMLParser(ObjectReadContext, IOContext, BufferRecycler, int, int, LoadSettings, Reader, boolean)}
+     *   {@link #YAMLParser(ObjectReadContext, IOContext, int, int, LoadSettings, Reader, boolean)}
      *   instead
      */
     @Deprecated // since 3.3
@@ -165,17 +165,31 @@ public class YAMLParser extends ParserBase
             int streamReadFeatures, int formatFeatures,
             LoadSettings loadSettings, Reader reader)
     {
-        this(readCtxt, ioCtxt, br, streamReadFeatures, formatFeatures, loadSettings,
+        this(readCtxt, ioCtxt, streamReadFeatures, formatFeatures, loadSettings,
                 reader, false);
+    }
+
+    /**
+     * @deprecated Since 3.4 use
+     *   {@link #YAMLParser(ObjectReadContext, IOContext, int, int, LoadSettings, Reader, boolean)}
+     *   instead: {@code BufferRecycler} passed is not used
+     */
+    @Deprecated // since 3.4
+    public YAMLParser(ObjectReadContext readCtxt, IOContext ioCtxt, BufferRecycler br,
+            int streamReadFeatures, int formatFeatures,
+            LoadSettings loadSettings, Reader reader, boolean ownsReader)
+    {
+        this(readCtxt, ioCtxt, streamReadFeatures, formatFeatures, loadSettings,
+                reader, ownsReader);
     }
 
     /**
      * @param ownsReader Whether {@code reader} was constructed by Jackson (and hence must
      *    always be closed), or provided by the caller
      *
-     * @since 3.3
+     * @since 3.4
      */
-    public YAMLParser(ObjectReadContext readCtxt, IOContext ioCtxt, BufferRecycler br,
+    public YAMLParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             int streamReadFeatures, int formatFeatures,
             LoadSettings loadSettings, Reader reader, boolean ownsReader)
     {
