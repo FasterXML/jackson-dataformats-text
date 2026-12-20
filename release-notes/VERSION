@@ -97,6 +97,10 @@ implementations)
  (fix by @pjfanning)
 #765: (toml) Wrong byte position (`byte #-1`) in invalid UTF-8 error messages
  (fix by @pjfanning)
+#778: (csv) Value starting with `#` in first column not quoted in (default) loose
+  quoting mode if column separator below `#` (like tab or space) and schema
+  allows comments: row then skipped as a comment when read back
+ (fix by @Support-itecz)
 
 3.2.4 (18-Oct-2026)
 
