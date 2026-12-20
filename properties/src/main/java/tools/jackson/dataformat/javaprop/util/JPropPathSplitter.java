@@ -33,13 +33,10 @@ public abstract class JPropPathSplitter
         if (sep.isEmpty()) {
             return new IndexOnlySplitter(schema.parseSimpleIndexes(), indexMarker);
         }
-        // [dataformats-text#798]: as with path-only splitter, escaping is only
-        // supported for single-character separators
-        final char escChar = (sep.length() == 1) ? schema.pathSeparatorEscapeChar() : '\0';
         return new FullSplitter(sep, schema.parseSimpleIndexes(),
                 indexMarker,
                 pathOnlySplitter(schema),
-                schema.prefix(), escChar);
+                schema.prefix(), schema.pathSeparatorEscapeChar());
     }
 
     private static JPropPathSplitter pathOnlySplitter(JavaPropsSchema schema)
@@ -338,7 +335,7 @@ public abstract class JPropPathSplitter
         /**
          * @param pathSeparatorEscapeChar Character that escapes path separator
          *    (see {@link JavaPropsSchema#pathSeparatorEscapeChar()}), or
-         *    {@code '\0'} for none
+         *    {@code '\0'} for none; only used with single-character separator
          *
          * @since 3.4
          */
@@ -347,7 +344,10 @@ public abstract class JPropPathSplitter
                 String prefix, char pathSeparatorEscapeChar)
         {
             super(useSimpleIndex);
-            _pathSeparatorEscapeChar = pathSeparatorEscapeChar;
+            // [dataformats-text#798]: as with path-only splitters, escaping is only
+            // supported for single-character separators
+            _pathSeparatorEscapeChar = (pathSeparator.length() == 1)
+                    ? pathSeparatorEscapeChar : '\0';
             String startMarker = indexMarker.getStart();
             _indexFirstChar = startMarker.charAt(0);
             _simpleSplitter = fallbackSplitter;
@@ -390,30 +390,25 @@ public abstract class JPropPathSplitter
                 if (ix >= 0) { // path separator...
                     // [dataformats-text#798]: ...possibly escaped; same rules as
                     // with `CharPathOnlySplitter`
-                    int escCount = 0;
+                    int escStart = ix;
                     if (_pathSeparatorEscapeChar != 0) {
-                        while (((ix - escCount) > start)
-                                && (key.charAt(ix - escCount - 1) == _pathSeparatorEscapeChar)) {
-                            ++escCount;
+                        while ((escStart > start)
+                                && (key.charAt(escStart - 1) == _pathSeparatorEscapeChar)) {
+                            --escStart;
                         }
                     }
-                    if (escCount > 0) {
+                    final int escCount = ix - escStart;
+                    // half of escape chars (rounded up) are dropped
+                    final int end = ix - ((escCount + 1) >> 1);
+                    if ((escCount & 1) == 0) { // none, or even (escape each other): segment ends
+                        parent = _addSegment(parent, escaped, key, start, end);
+                        escaped = null;
+                    } else { // odd: separator is part of name
                         if (escaped == null) {
                             escaped = new StringBuilder();
                         }
-                        // half of escape chars (rounded up) are dropped
-                        escaped.append(key, start, ix - ((escCount + 1) >> 1));
-                        start = m.end(1);
-                        if ((escCount & 1) != 0) { // odd: separator is part of name
-                            escaped.append(key, ix, start);
-                        } else { // even: escape chars escape each other
-                            parent = _addSegment(parent, escaped.toString());
-                            escaped = null;
-                        }
-                        continue;
+                        escaped.append(key, start, end).append(key, ix, m.end(1));
                     }
-                    parent = _addSegment(parent, escaped, key, start, ix);
-                    escaped = null;
                     start = m.end(1);
                     continue;
                 }
