@@ -349,3 +349,39 @@ seonwoojung (@seonwooj0810)
 * Fixed #696: (toml) Write non-finite floating-point values as TOML tokens
   (`nan`/`inf`/`-inf`) instead of Java tokens (`NaN`/`Infinity`)
  (2.23.0)
+
+James Howe (@OrangeDog)
+
+* Requested #699: (csv) Ability to modify columns in `CsvSchema.Builder` by name
+ (2.23.0)
+
+seonwoojung (@seonwooj0810)
+
+* Fixed #699: (csv) Ability to modify columns in `CsvSchema.Builder` by name
+ (2.23.0)
+
+@rajulbhatnagar
+
+* Reported #663: (toml) TOML parser: int64 max value parsed as truncated long
+ (2.23.0)
+
+Jonas Konrad (@yawkat)
+
+* Fixed #663: (toml) TOML parser: int64 max value parsed as truncated long
+ (2.23.0)
+
+Caio Vinicius (@caiocv18)
+
+* Fixed #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
+ (2.23.1)
+
+@AmirWilayah
+
+* Contributed #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+ (2.24.0)
+
+Francesco Nigro (@franz1981)
+
+* Reported, contributed fix for #814: (csv) `CsvParser` does not return its
+  `BufferRecycler` to the pool after reaching end-of-input
+ (2.24.0)

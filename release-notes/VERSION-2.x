@@ -14,8 +14,27 @@ Active Maintainers:
 === Releases ===
 ------------------------------------------------------------------------
 
-2.23.0 (not yet released)
+2.24.0 (not yet released)
 
+#795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+ (contributed by @AmirWilayah)
+#814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
+  after reaching end-of-input
+ (reported, fix contributed by @franz1981)
+
+2.23.1 (12-Dec-2026)
+
+#781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
+ (reported by @cowtowncoder)
+ (fix by @caiocv18)
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
+
+2.23.0 (07-Nov-2026)
+
+#663: (toml) TOML parser: int64 max value parsed as truncated long
+ (reported by @rajulbhatnagar)
+ (fix by @yawkat)
 #696: (toml) Write non-finite floating-point values as TOML tokens
   (`nan`/`inf`/`-inf`) instead of Java tokens (`NaN`/`Infinity`)
  (reported by @EverNife)
@@ -28,6 +47,14 @@ Active Maintainers:
   `writeBinary()` silently pads invalid ranges with zero bytes; `writeString()`,
   `writeRaw()` do not validate offset/length; String value with unsupported
   characters fails after key is written, with misleading "Key contains ..." message
+#763: (csv) Overlong UTF-8 sequences, encoded surrogates and values beyond U+10FFFF
+  not rejected; wrong char/byte positions in invalid UTF-8 error messages
+  (NOTE: CESU-8 / "Modified UTF-8" content is now also rejected)
+ (fix by @pjfanning)
+#764: (yaml) Overlong UTF-8 sequences, encoded surrogates and values beyond U+10FFFF
+  not rejected; wrong char/byte positions in invalid UTF-8 error messages
+  (NOTE: CESU-8 / "Modified UTF-8" content is now also rejected)
+ (fix by @pjfanning)
 
 2.22.4 (17-Oct-2026)
 
@@ -72,6 +99,15 @@ No changes since 2.22.0
 #601: (csv) Reader should allow separating plain `nullValue` and quoted
   value `"nullValue"`
  (requested by Dmitry B)
+
+2.21.10 (12-Dec-2026)
+
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
+
+2.21.9 (24-Nov-2026)
+
+No changes since 2.21.8
 
 2.21.8 (17-Oct-2026)
 
@@ -185,6 +221,11 @@ No changes since 2.19.0
  (contributed by @pjfanning)
 #554: (csv) Enforce, document thread-safety of `CsvSchema`
  (requested by Gili T)
+
+2.18.13 (12-Dec-2026)
+
+#793: (csv) Header column limit violation reported as "Internal error"
+ (contributed by @AmirWilayah)
 
 2.18.12 (17-Oct-2026)
 

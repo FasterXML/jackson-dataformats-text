@@ -3,10 +3,12 @@ package tools.jackson.dataformat.toml;
 import java.io.IOException;
 import java.io.Reader;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.*;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.Temporal;
 
+import tools.jackson.core.io.ContentReference;
 import tools.jackson.core.io.IOContext;
 import tools.jackson.core.io.NumberInput;
 import tools.jackson.core.StreamReadConstraints;
@@ -67,18 +69,23 @@ class TomlParser {
     /**
      * @param tomlFactory factory with configuration
      * @param ioContext I/O context
+     * @param locationContentRef Content reference to use for error locations
+     *    (possibly redacted)
      * @param reader character stream
      * @return parsed <code>ObjectNode</code>
      * @throws IOException if there are I/O issues
+     *
+     * @since 3.4
      */
     public static ObjectNode parse(
             final TomlFactory tomlFactory,
             final IOContext ioContext,
+            final ContentReference locationContentRef,
             final int formatReadFeatures,
             final Reader reader
     ) throws IOException {
         final TomlFactory factory = tomlFactory == null ? new TomlFactory() : tomlFactory;
-        TomlStreamReadException.ErrorContext errorCtxt = new TomlStreamReadException.ErrorContext(ioContext.contentReference(), null);
+        TomlStreamReadException.ErrorContext errorCtxt = new TomlStreamReadException.ErrorContext(locationContentRef, null);
         TomlParser parser = new TomlParser(factory, ioContext, errorCtxt,
                 formatReadFeatures, reader);
         try {
@@ -458,6 +465,7 @@ class TomlParser {
                     v = -v;
                 }
             } else {
+                // [dataformats-text#663]: 19-digit values need separate handling
                 v = NumberInput.parseLong19(buffer, start, negative);
             }
             // Might still fit in int, need to check
@@ -475,9 +483,11 @@ class TomlParser {
                     : new String(buffer, start, MAX_CHARS_TO_REPORT) + " [truncated]";
             throw errorContext.atPosition(lexer).invalidNumber(e, reportNum);
         }
-        return factory.numberNode(NumberInput.parseBigInteger(
+        BigInteger big = NumberInput.parseBigInteger(
                 new String(buffer, start, length),
-                tomlFactory.isEnabled(StreamReadFeature.USE_FAST_BIG_NUMBER_PARSER)));
+                tomlFactory.isEnabled(StreamReadFeature.USE_FAST_BIG_NUMBER_PARSER));
+        // sign was skipped above, need to re-apply
+        return factory.numberNode(negative ? big.negate() : big);
     }
 
     private JsonNode parseFloat(int nextState) throws IOException {
