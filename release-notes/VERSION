@@ -16,6 +16,10 @@ implementations)
 
 3.4.0 (not yet released)
 
+#778: (csv) Value starting with `#` in first column not quoted in (default) loose
+  quoting mode if column separator below `#` (like tab or space) and schema
+  allows comments: row then skipped as a comment when read back
+ (fix by @Support-itecz)
 #792: (csv, toml, yaml) Honor `StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION`
   for error locations (redact source content by default)
  (fix by @cowtowncoder)
