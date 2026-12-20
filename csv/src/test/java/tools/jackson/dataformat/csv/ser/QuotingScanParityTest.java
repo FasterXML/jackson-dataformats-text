@@ -291,7 +291,7 @@ public class QuotingScanParityTest extends ModuleTestBase
     // contain it (quoted); rows are split on the fixed `id<sep>` prefix instead
     private String[] _splitRows(String csv, CsvSchema schema)
     {
-        final String rowStart = "id" + schema.getColumnSeparator();
+        final String rowStart = "id" + schema.getColumnSeparatorString();
         String[] rows = new String[CHAR_COUNT];
         int count = 0;
         int offset = csv.indexOf(rowStart);

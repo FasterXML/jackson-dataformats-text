@@ -16,6 +16,11 @@ implementations)
 
 3.4.0 (not yet released)
 
+#14: (csv) Support multi-character column separators: add
+  `CsvSchema.withColumnSeparator(String)`, `CsvSchema.getColumnSeparatorString()`
+  (deprecate `CsvSchema.getColumnSeparator()`)
+ (requested by @jefferyyuan)
+ (contributed by @havefunatcode)
 #778: (csv) Value starting with `#` in first column not quoted in (default) loose
   quoting mode if column separator below `#` (like tab or space) and schema
   allows comments: row then skipped as a comment when read back

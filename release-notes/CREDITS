@@ -125,3 +125,11 @@ Itecz Solution (@Support-itecz)
  * Reported, fixed #823: (csv) `CsvParser` does not detect duplicate header columns that
    `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
   (3.4.0)
+
+@jefferyyuan
+ * Requested #14: (csv) Support multi-character column separators
+  (3.4.0)
+
+@havefunatcode
+ * Contributed #14: (csv) Support multi-character column separators
+  (3.4.0)

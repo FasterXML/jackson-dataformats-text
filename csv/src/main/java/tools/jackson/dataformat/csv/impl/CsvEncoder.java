@@ -83,7 +83,18 @@ public class CsvEncoder
      */
     protected final boolean _ownsWriter;
     
+    /**
+     * First (and usually only) character of the column separator.
+     */
     protected final char _cfgColumnSeparator;
+
+    /**
+     * Characters of the column separator after the first one, if separator has more
+     * than one character; {@code null} for the common case of a single character.
+     *
+     * @since 3.4
+     */
+    protected final char[] _cfgColumnSeparatorRest;
 
     protected final int _cfgQuoteCharacter;
 
@@ -246,7 +257,9 @@ public class CsvEncoder
         _outputEnd = _outputBuffer.length;
         _out = out;
 
-        _cfgColumnSeparator = schema.getColumnSeparator();
+        final String separator = schema.getColumnSeparatorString();
+        _cfgColumnSeparator = separator.charAt(0);
+        _cfgColumnSeparatorRest = _separatorRest(separator);
         _cfgQuoteCharacter = schema.getQuoteChar();
         _cfgEscapeCharacter = schema.getEscapeChar();
         _cfgLineSeparator = schema.getLineSeparator();
@@ -303,7 +316,9 @@ public class CsvEncoder
         _cfgMaxQuoteCheckChars = base._cfgMaxQuoteCheckChars;
         _outputEscapes = base._outputEscapes;
 
-        _cfgColumnSeparator = newSchema.getColumnSeparator();
+        final String separator = newSchema.getColumnSeparatorString();
+        _cfgColumnSeparator = separator.charAt(0);
+        _cfgColumnSeparatorRest = _separatorRest(separator);
         _cfgQuoteCharacter = newSchema.getQuoteChar();
         _cfgEscapeCharacter = newSchema.getEscapeChar();
         _cfgLineSeparator = newSchema.getLineSeparator();
@@ -356,8 +371,14 @@ public class CsvEncoder
         return quoteEscapeChar;
     }
 
+    private static char[] _separatorRest(String separator) {
+        return (separator.length() == 1) ? null : separator.substring(1).toCharArray();
+    }
+
     private final int _calcSafeChar()
     {
+        // [dataformats-text#14]: only the first character of column separator matters, as
+        //   value without it can not contain, or complete, a separator
         // note: quote char may be -1 to signify "no quoting":
         int min = Math.max(_cfgColumnSeparator, _cfgQuoteCharacter);
         // 06-Nov-2015, tatu: We will NOT apply escape character, because it usually
@@ -434,13 +455,13 @@ public class CsvEncoder
     {
         // easy case: all in order
         if (columnIndex == _nextColumnToWrite) {
-            // inlined 'appendValue(int)'
-            // up to 10 digits and possible minus sign, leading comma, possible quotes
-            if ((_outputTail + 14) > _outputEnd) {
-                _flushBuffer();
-            }
             if (_nextColumnToWrite > 0) {
-                _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+                appendColumnSeparator();
+            }
+            // inlined 'appendValue(int)'
+            // up to 10 digits and possible minus sign, possible quotes
+            if ((_outputTail + 13) > _outputEnd) {
+                _flushBuffer();
             }
             if (_cfgAlwaysQuoteNumbers) {
                 _outputBuffer[_outputTail++] = (char) _cfgQuoteCharacter;
@@ -459,13 +480,13 @@ public class CsvEncoder
     {
         // easy case: all in order
         if (columnIndex == _nextColumnToWrite) {
-            // inlined 'appendValue(int)'
-            // up to 20 digits, minus sign, leading comma, possible quotes
-            if ((_outputTail + 24) > _outputEnd) {
-                _flushBuffer();
-            }
             if (_nextColumnToWrite > 0) {
-                _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+                appendColumnSeparator();
+            }
+            // inlined 'appendValue(int)'
+            // up to 20 digits, minus sign, possible quotes
+            if ((_outputTail + 23) > _outputEnd) {
+                _flushBuffer();
             }
             if (_cfgAlwaysQuoteNumbers) {
                 _outputBuffer[_outputTail++] = (char) _cfgQuoteCharacter;
@@ -720,12 +741,12 @@ public class CsvEncoder
 
     protected void appendValue(int value) throws JacksonException
     {
-        // up to 10 digits and possible minus sign, leading comma, possible quotes
-        if ((_outputTail + 14) > _outputEnd) {
-            _flushBuffer();
-        }
         if (_nextColumnToWrite > 0) {
-            _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+            appendColumnSeparator();
+        }
+        // up to 10 digits and possible minus sign, possible quotes
+        if ((_outputTail + 13) > _outputEnd) {
+            _flushBuffer();
         }
         if (_cfgAlwaysQuoteNumbers) {
             _outputBuffer[_outputTail++] = (char) _cfgQuoteCharacter;
@@ -738,12 +759,12 @@ public class CsvEncoder
 
     protected void appendValue(long value) throws JacksonException
     {
-        // up to 20 digits, minus sign, leading comma, possible quotes
-        if ((_outputTail + 24) > _outputEnd) {
-            _flushBuffer();
-        }
         if (_nextColumnToWrite > 0) {
-            _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+            appendColumnSeparator();
+        }
+        // up to 20 digits, minus sign, possible quotes
+        if ((_outputTail + 23) > _outputEnd) {
+            _flushBuffer();
         }
         if (_cfgAlwaysQuoteNumbers) {
             _outputBuffer[_outputTail++] = (char) _cfgQuoteCharacter;
@@ -757,15 +778,15 @@ public class CsvEncoder
     protected void appendValue(float value) throws JacksonException
     {
         if (_cfgUseFastDoubleWriter) {
+            if (_nextColumnToWrite > 0) {
+                appendColumnSeparator();
+            }
             // Fast path: Schubfach writes straight into the output buffer,
             // no intermediate String. Quoting (if enabled) is applied inline,
             // same as for int/long values.
-            // up to MAX_FLOAT_BYTES chars, leading comma, possible quotes
-            if ((_outputTail + NumberOutput.MAX_FLOAT_BYTES + 3) > _outputEnd) {
+            // up to MAX_FLOAT_BYTES chars, possible quotes
+            if ((_outputTail + NumberOutput.MAX_FLOAT_BYTES + 2) > _outputEnd) {
                 _flushBuffer();
-            }
-            if (_nextColumnToWrite > 0) {
-                _outputBuffer[_outputTail++] = _cfgColumnSeparator;
             }
             if (_cfgAlwaysQuoteNumbers) {
                 _outputBuffer[_outputTail++] = (char) _cfgQuoteCharacter;
@@ -777,28 +798,24 @@ public class CsvEncoder
             return;
         }
         String str = NumberOutput.toString(value, false);
-        final int len = str.length();
-        if ((_outputTail + len) >= _outputEnd) { // >= to include possible comma too
-            _flushBuffer();
-        }
         if (_nextColumnToWrite > 0) {
-            _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+            appendColumnSeparator();
         }
-        writeNumber(str);
+        writeNumber(str); // checks that there is room
     }
 
     protected void appendValue(double value) throws JacksonException
     {
         if (_cfgUseFastDoubleWriter) {
+            if (_nextColumnToWrite > 0) {
+                appendColumnSeparator();
+            }
             // Fast path: Schubfach writes straight into the output buffer,
             // no intermediate String. Quoting (if enabled) is applied inline,
             // same as for int/long values.
-            // up to MAX_DOUBLE_BYTES chars, leading comma, possible quotes
-            if ((_outputTail + NumberOutput.MAX_DOUBLE_BYTES + 3) > _outputEnd) {
+            // up to MAX_DOUBLE_BYTES chars, possible quotes
+            if ((_outputTail + NumberOutput.MAX_DOUBLE_BYTES + 2) > _outputEnd) {
                 _flushBuffer();
-            }
-            if (_nextColumnToWrite > 0) {
-                _outputBuffer[_outputTail++] = _cfgColumnSeparator;
             }
             if (_cfgAlwaysQuoteNumbers) {
                 _outputBuffer[_outputTail++] = (char) _cfgQuoteCharacter;
@@ -810,14 +827,10 @@ public class CsvEncoder
             return;
         }
         String str = NumberOutput.toString(value, false);
-        final int len = str.length();
-        if ((_outputTail + len) >= _outputEnd) { // >= to include possible comma too
-            _flushBuffer();
-        }
         if (_nextColumnToWrite > 0) {
-            _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+            appendColumnSeparator();
         }
-        writeNumber(str);
+        writeNumber(str); // checks that there is room
     }
 
     // @since 2.16: pre-encoded BigInteger/BigDecimal value
@@ -843,11 +856,11 @@ public class CsvEncoder
 
     protected void _append(char[] ch) throws JacksonException {
         final int len = ch.length;
-        if ((_outputTail + len) >= _outputEnd) { // >= to include possible comma too
-            _flushBuffer();
-        }
         if (_nextColumnToWrite > 0) {
-            _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+            appendColumnSeparator();
+        }
+        if ((_outputTail + len) > _outputEnd) {
+            _flushBuffer();
         }
         if (len > 0) {
             System.arraycopy(ch, 0, _outputBuffer, _outputTail, len);
@@ -860,6 +873,10 @@ public class CsvEncoder
             _flushBuffer();
         }
         _outputBuffer[_outputTail++] = _cfgColumnSeparator;
+        if (_cfgColumnSeparatorRest != null) {
+            // NOTE: makes room as necessary, regardless of length
+            writeRaw(_cfgColumnSeparatorRest, 0, _cfgColumnSeparatorRest.length);
+        }
     }
 
     /*
