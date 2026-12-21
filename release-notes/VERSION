@@ -23,6 +23,10 @@ implementations)
 #792: (csv, toml, yaml) Honor `StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION`
   for error locations (redact source content by default)
  (fix by @cowtowncoder)
+#798: (properties) `JavaPropsGenerator` does not escape path separator in
+  property names, so output written with `pathSeparatorEscapeChar` does not
+  read back
+ (reported, fix by @Support-itecz)
 #813: (properties) `JavaPropsSchema` prefix ignored on reading unless schema
   has both path separator and index marker
  (fix by @Support-itecz)
