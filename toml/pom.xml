@@ -9,7 +9,7 @@
     <parent>
         <groupId>tools.jackson.dataformat</groupId>
         <artifactId>jackson-dataformats-text</artifactId>
-        <version>3.3.0-SNAPSHOT</version>
+        <version>3.4.0-SNAPSHOT</version>
     </parent>
     <artifactId>jackson-dataformat-toml</artifactId>
     <packaging>jar</packaging>
@@ -29,6 +29,10 @@
     <properties>
         <packageVersion.dir>tools/jackson/dataformat/toml</packageVersion.dir>
         <packageVersion.package>${project.groupId}.toml</packageVersion.package>
+        <!-- Tests of deeply nested input can overflow default stack when run with JaCoCo
+             agent (which enlarges stack frames). Agent options are prepended to this value.
+          -->
+        <argLine>-Xss4m</argLine>
     </properties>
 
     <dependencies>

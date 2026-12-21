@@ -100,3 +100,32 @@ Burak Kalayci (@kalayciburak)
  * Fixed #720: (properties, toml) Do not close a Jackson-opened File/Path source twice
    when parsing fails
   (3.3.0)
+
+Caio Vinicius (@caiocv18)
+ * Fixed #758: (toml) `TomlGenerator`: invalid TOML output (with empty key) for
+   root-level values
+  (3.3.0)
+ * Fixed #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
+  (3.3.0)
+
+@AmirWilayah
+ * Contributed #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
+  (3.3.1)
+
+Francesco Nigro (@franz1981)
+ * Reported, contributed fix for #816: (yaml) `YAMLFactory` takes an extra
+   `BufferRecycler` from the pool per parser and never gives it back
+  (3.3.2)
+
+Itecz Solution (@Support-itecz)
+ * Fixed #778: (csv) Value starting with `#` in first column not quoted in (default) loose
+   quoting mode if column separator below `#` (like tab or space) and schema
+   allows comments: row then skipped as a comment when read back
+  (3.4.0)
+ * Reported, fixed #798: (properties) `JavaPropsGenerator` does not escape path separator
+   in property names, so output written with `pathSeparatorEscapeChar` does not
+   read back
+  (3.4.0)
+ * Reported, fixed #823: (csv) `CsvParser` does not detect duplicate header columns that
+   `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
+  (3.4.0)

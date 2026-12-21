@@ -277,7 +277,6 @@ public class YAMLFactory
         //   closed. Other `Reader`s (incl. ones a subclass may return) get the legacy
         //   treatment: closed only if auto-closing is enabled.
         return new YAMLParser(readCtxt, ioCtxt,
-                _getBufferRecycler(),
                 stdFeatures,
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -288,7 +287,6 @@ public class YAMLFactory
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             Reader r) {
         return new YAMLParser(readCtxt, ioCtxt,
-                _getBufferRecycler(), 
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -299,7 +297,7 @@ public class YAMLFactory
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             char[] data, int offset, int len,
             boolean recyclable) {
-        return new YAMLParser(readCtxt, ioCtxt, _getBufferRecycler(),
+        return new YAMLParser(readCtxt, ioCtxt,
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
@@ -309,7 +307,7 @@ public class YAMLFactory
     @Override
     protected YAMLParser _createParser(ObjectReadContext readCtxt, IOContext ioCtxt,
             byte[] data, int offset, int len) {
-        return new YAMLParser(readCtxt, ioCtxt, _getBufferRecycler(),
+        return new YAMLParser(readCtxt, ioCtxt,
                 readCtxt.getStreamReadFeatures(_streamReadFeatures),
                 readCtxt.getFormatReadFeatures(_formatReadFeatures),
                 _loadSettings,
