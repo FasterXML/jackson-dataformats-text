@@ -3,6 +3,8 @@ package tools.jackson.dataformat.toml;
 import java.io.ByteArrayOutputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +13,8 @@ import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.io.NumberOutput;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for numeric output of {@code TomlGenerator}: {@code int}/{@code long}
@@ -21,6 +25,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class TomlGeneratorNumberTest extends TomlMapperTestBase
 {
+    // Custom `Number` whose text is passed through `writeNumber(String)` by
+    // `NumberSerializer`'s fallback for types it does not know
+    @SuppressWarnings("serial")
+    static class RawNumber extends Number {
+        private final String _text;
+
+        public RawNumber(String text) { _text = text; }
+
+        @Override public String toString() { return _text; }
+        @Override public int intValue() { return 0; }
+        @Override public long longValue() { return 0L; }
+        @Override public float floatValue() { return 0.0f; }
+        @Override public double doubleValue() { return 0.0; }
+    }
+
     private final TomlMapper DEFAULT_MAPPER = newTomlMapper();
 
     private final TomlMapper FAST_MAPPER = TomlMapper.builder()
@@ -206,6 +225,54 @@ public class TomlGeneratorNumberTest extends TomlMapperTestBase
             g.writeEndObject();
         }
         return useStream ? new String(bytes.toByteArray(), StandardCharsets.UTF_8) : sw.toString();
+    }
+
+    /*
+    /**********************************************************************
+    /* Number text provided by caller
+    /**********************************************************************
+     */
+
+    // Valid TOML number text is written as-is
+    @Test
+    public void testEncodedNumbers() {
+        for (String num : new String[] {
+                "0", "-17", "+99", "1_000_000", "0xDEADBEEF", "0o755", "0b1101",
+                "3.14", "-2.5e-7", "6.626e-34", "inf", "-inf", "nan"
+        }) {
+            assertEquals("abc = " + num + "\n", _write(DEFAULT_MAPPER, g -> g.writeNumber(num)));
+        }
+    }
+
+    // Number text comes from the caller, so text that would end the value has to be
+    // rejected before anything (key, separator) is written, leaving generator usable
+    @Test
+    public void testEncodedNumberWithExtraContent() {
+        for (String num : new String[] {
+                "0\nadmin = true", "0\r\nadmin = true", "1 # comment", "1, 2",
+                "1 = 2", "1]", "1}", "1'", "1\""
+        }) {
+            StringWriter w = new StringWriter();
+            try (JsonGenerator g = DEFAULT_MAPPER.createGenerator(w)) {
+                g.writeStartObject();
+                g.writeName("abc");
+                TomlStreamWriteException e = assertThrows(TomlStreamWriteException.class,
+                        () -> g.writeNumber(num));
+                assertTrue(e.getMessage().startsWith("Number value contains unsupported characters"),
+                        e.getMessage());
+                g.writeNumber(0);
+                g.writeEndObject();
+            }
+            assertEquals("abc = 0\n", w.toString());
+        }
+    }
+
+    @Test
+    public void testCustomNumberCannotAddKeys() {
+        Map<String, Object> input = Collections.singletonMap("value",
+                new RawNumber("0\nadmin = true"));
+        assertThrows(TomlStreamWriteException.class,
+                () -> DEFAULT_MAPPER.writeValueAsString(input));
     }
 
     /*

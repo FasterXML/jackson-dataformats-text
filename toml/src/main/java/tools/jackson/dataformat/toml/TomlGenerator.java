@@ -832,6 +832,9 @@ final class TomlGenerator extends GeneratorBase
         if (encodedValue == null) {
             return writeNull();
         }
+        // validate before writing anything (key, separator); root check first
+        _verifyNotAtRoot("write number");
+        _verifyNumberText(encodedValue);
         _verifyValueWrite("write number");
         _writeRaw(encodedValue);
         return writeValueEnd();
@@ -1054,6 +1057,26 @@ final class TomlGenerator extends GeneratorBase
             throw new TomlStreamWriteException(this, "String value contains unsupported characters");
         }
         return cat;
+    }
+
+    /**
+     * Verifies that caller-provided number text can be emitted as-is: TOML integer
+     * and float tokens are limited to digits, letters (hex digits, {@code inf},
+     * {@code nan}), sign, underscore separators and decimal point, so anything
+     * else would end the value and turn the rest of the text into document content.
+     * To be called before {@link #_verifyValueWrite} so that nothing is written
+     * for a value that is rejected.
+     */
+    private void _verifyNumberText(String text) throws JacksonException {
+        for (int i = 0, len = text.length(); i < len; ++i) {
+            char c = text.charAt(i);
+            if (!((c >= '0' && c <= '9')
+                    || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c == '+') || (c == '-') || (c == '_') || (c == '.'))) {
+                throw new TomlStreamWriteException(this,
+                        "Number value contains unsupported characters");
+            }
+        }
     }
 
     /*
