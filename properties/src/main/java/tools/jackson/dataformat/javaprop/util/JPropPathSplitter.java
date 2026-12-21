@@ -388,8 +388,8 @@ public abstract class JPropPathSplitter
                 int ix = m.start(1);
 
                 if (ix >= 0) { // path separator...
-                    // [dataformats-text#798]: ...possibly escaped; same rules as
-                    // with `CharPathOnlySplitter`
+                    // [dataformats-text#798]: ...possibly escaped; escape chars handled
+                    // as with `CharPathOnlySplitter` (but empty segments always skipped)
                     int escStart = ix;
                     if (_pathSeparatorEscapeChar != 0) {
                         while ((escStart > start)
