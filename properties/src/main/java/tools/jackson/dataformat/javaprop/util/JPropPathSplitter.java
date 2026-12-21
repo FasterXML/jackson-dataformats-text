@@ -26,20 +26,16 @@ public abstract class JPropPathSplitter
 
         final JPropPathSplitter splitter;
 
-        // First: index marker in use?
-        if (indexMarker == null) { // nope, only path separator, if anything
-            // and if no separator, can use bogus "splitter":
+        if (indexMarker == null) { // no index marker: only path separator, if anything
             splitter = pathOnlySplitter(schema);
-        } else if (sep.isEmpty()) {
-            // Yes, got index marker to use. But separator?
+        } else if (sep.isEmpty()) { // index marker but no path separator
             splitter = new IndexOnlySplitter(schema.parseSimpleIndexes(), indexMarker);
-        } else {
-            // NOTE: prefix passed as "null" since it is applied by
-            // `PrefixSkippingSplitter` below, same as for every other splitter
+        } else { // both
             splitter = new FullSplitter(sep, schema.parseSimpleIndexes(),
                     indexMarker,
                     pathOnlySplitter(schema),
-                    null, schema.pathSeparatorEscapeChar());
+                    null, // prefix handled by `PrefixSkippingSplitter`
+                    schema.pathSeparatorEscapeChar());
         }
         // [dataformats-text#100]: optional prefix to limit entries to bind
         return PrefixSkippingSplitter.construct(splitter, schema.prefix(), sep);
@@ -348,15 +344,12 @@ public abstract class JPropPathSplitter
         {
             int ix = Integer.parseInt(indexStr);
             Matcher m = _indexMatch.matcher(prefix);
-            if (!m.matches()) {
-                // Nothing before (first) index marker? Index applies to parent
-                // itself (root-level array), same as with `FullSplitter`
-                if (!prefix.isEmpty()) {
-                    parent = _addSegment(parent, prefix);
-                }
-            } else {
+            if (m.matches()) {
                 parent = _splitMore(parent, m.group(1), m.group(2));
-            }
+            } else if (!prefix.isEmpty()) {
+                parent = _addSegment(parent, prefix);
+            } // else nothing before index marker: index applies to parent itself
+              // (root-level array), same as with `FullSplitter`
             return parent.addByIndex(ix);
         }
     }
@@ -435,8 +428,7 @@ public abstract class JPropPathSplitter
         public JPropNode splitAndAdd(JPropNode parent,
                 String key, String value)
         {
-            // [dataformats-text#100]: handle possible prefix (only if passed
-            // directly to constructor: see `PrefixSkippingSplitter`)
+            // [dataformats-text#100]: handle possible prefix
             if (_prefix != null) {
                 if (!key.startsWith(_prefix)) {
                     return null;
