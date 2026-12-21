@@ -27,6 +27,9 @@ implementations)
   property names, so output written with `pathSeparatorEscapeChar` does not
   read back
  (reported, fix by @Support-itecz)
+#813: (properties) `JavaPropsSchema` prefix ignored on reading unless schema
+  has both path separator and index marker
+ (fix by @Support-itecz)
 #820: (csv) `CsvParser` does not close itself (or release its `BufferRecycler`)
   at end-of-input
  (fix by @cowtowncoder)
