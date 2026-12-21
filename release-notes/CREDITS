@@ -116,3 +116,16 @@ Francesco Nigro (@franz1981)
  * Reported, contributed fix for #816: (yaml) `YAMLFactory` takes an extra
    `BufferRecycler` from the pool per parser and never gives it back
   (3.3.2)
+
+Itecz Solution (@Support-itecz)
+ * Fixed #778: (csv) Value starting with `#` in first column not quoted in (default) loose
+   quoting mode if column separator below `#` (like tab or space) and schema
+   allows comments: row then skipped as a comment when read back
+  (3.4.0)
+ * Reported, fixed #798: (properties) `JavaPropsGenerator` does not escape path separator
+   in property names, so output written with `pathSeparatorEscapeChar` does not
+   read back
+  (3.4.0)
+ * Reported, fixed #823: (csv) `CsvParser` does not detect duplicate header columns that
+   `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
+  (3.4.0)

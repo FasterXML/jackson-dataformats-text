@@ -16,12 +16,23 @@ implementations)
 
 3.4.0 (not yet released)
 
+#778: (csv) Value starting with `#` in first column not quoted in (default) loose
+  quoting mode if column separator below `#` (like tab or space) and schema
+  allows comments: row then skipped as a comment when read back
+ (fix by @Support-itecz)
 #792: (csv, toml, yaml) Honor `StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION`
   for error locations (redact source content by default)
  (fix by @cowtowncoder)
+#798: (properties) `JavaPropsGenerator` does not escape path separator in
+  property names, so output written with `pathSeparatorEscapeChar` does not
+  read back
+ (reported, fix by @Support-itecz)
 #820: (csv) `CsvParser` does not close itself (or release its `BufferRecycler`)
   at end-of-input
  (fix by @cowtowncoder)
+#823: (csv) `CsvParser` does not detect duplicate header columns that
+  `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
+ (reported, fix by @Support-itecz)
 
 3.3.2 (not yet released)
 
