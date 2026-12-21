@@ -129,3 +129,6 @@ Itecz Solution (@Support-itecz)
  * Reported, fixed #823: (csv) `CsvParser` does not detect duplicate header columns that
    `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
   (3.4.0)
+ * Reported, fixed #827: (csv) `CsvGenerator` writes an array element containing the
+   array element separator unescaped, so it reads back as multiple elements
+  (3.4.0)
