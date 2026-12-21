@@ -1,6 +1,8 @@
 package tools.jackson.dataformat.javaprop;
 
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -66,6 +68,21 @@ public class PrefixTest extends ModuleTestBase
                         .withoutPathSeparator()
                         .withoutIndexMarker(),
                 PREFIX_FILTER_INPUT);
+    }
+
+    // Root-level array with index markers but no path separator: after prefix
+    // is removed, key is just the index marker, which must index root value
+    // itself (and not a property with empty name)
+    @Test
+    public void testPrefixRootArrayWithoutPathSeparator() throws Exception {
+        JavaPropsSchema schema = JavaPropsSchema.emptySchema()
+                .withPrefix("p")
+                .withoutPathSeparator()
+                .withWriteIndexUsingMarkers(true);
+        String props = MAPPER.writer(schema).writeValueAsString(Arrays.asList("a", "b"));
+        assertEquals("p[1]=a\np[2]=b\n", props);
+        assertEquals(Arrays.asList("a", "b"),
+                _mapFrom(MAPPER.reader(schema), props + "junk[1]=x\n", List.class, false));
     }
 
     private void _verifyPrefixFiltered(JavaPropsSchema schema, String input) throws Exception {

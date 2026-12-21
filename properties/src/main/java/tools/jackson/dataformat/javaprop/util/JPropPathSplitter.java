@@ -349,7 +349,11 @@ public abstract class JPropPathSplitter
             int ix = Integer.parseInt(indexStr);
             Matcher m = _indexMatch.matcher(prefix);
             if (!m.matches()) {
-                parent = _addSegment(parent, prefix);
+                // Nothing before (first) index marker? Index applies to parent
+                // itself (root-level array), same as with `FullSplitter`
+                if (!prefix.isEmpty()) {
+                    parent = _addSegment(parent, prefix);
+                }
             } else {
                 parent = _splitMore(parent, m.group(1), m.group(2));
             }
