@@ -237,6 +237,7 @@ Currently existing configuration settings to use can be divide into three groups
 #### JavaPropsSchema.pathSeparatorEscapeChar
 
 * Marker used to enable the JavaPropsSchema.pathSeparator to be included in key names.
+    * Affects both reading and writing (writing since 3.4)
 * Default value: '\0' (effectively disabling it).
 * Mutator methods
     * `JavaPropsSchema.withPathSeparatorEscapeChar(char)` to assign path separator escape char
@@ -244,6 +245,9 @@ Currently existing configuration settings to use can be divide into three groups
     * The escape character is only used if the path separator is a single character.
     * The escape character is only used for escaping either the pathSeparator character
       or a sequence of escape characters immediately prior to the pathSeparator.
+    * When writing, path separators within property names are escaped, and escape characters at
+      the end of a name are doubled if nested content follows (so property "a#" with child "b" is
+      written as `a##.b`), so that output reads back with the same structure.
     * Any escape character may be used.
     * Backslash ('\\') is the most obvious character to use, but be aware that the JDK Properties
       loader has its own rules for escape processing (documented in the Javadoc for [Properties.load]
