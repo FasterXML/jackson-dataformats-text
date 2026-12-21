@@ -28,6 +28,9 @@ public class PrefixTest extends ModuleTestBase
         assertEquals("Black", result2.lastName);
     }
 
+    private static final String PREFIX_FILTER_INPUT =
+            "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n";
+
     // Prefix does not depend on path separator or index marker, so it has to be
     // honored for every splitter type, not just the default one that has both
     @Test
@@ -35,7 +38,7 @@ public class PrefixTest extends ModuleTestBase
         _verifyPrefixFiltered(JavaPropsSchema.emptySchema()
                         .withPrefix("org.o1")
                         .withoutIndexMarker(),
-                "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n");
+                PREFIX_FILTER_INPUT);
     }
 
     @Test
@@ -53,7 +56,7 @@ public class PrefixTest extends ModuleTestBase
         _verifyPrefixFiltered(JavaPropsSchema.emptySchema()
                         .withPrefix("org.o1.")
                         .withoutPathSeparator(),
-                "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n");
+                PREFIX_FILTER_INPUT);
     }
 
     @Test
@@ -62,11 +65,11 @@ public class PrefixTest extends ModuleTestBase
                         .withPrefix("org.o1.")
                         .withoutPathSeparator()
                         .withoutIndexMarker(),
-                "org.o1.firstName=Bob\norg.o2.firstName=Alice\njunk=AQIDBA==\n");
+                PREFIX_FILTER_INPUT);
     }
 
     private void _verifyPrefixFiltered(JavaPropsSchema schema, String input) throws Exception {
-        Map<?,?> result = MAPPER.reader(schema).forType(Map.class).readValue(input);
+        Map<?,?> result = _mapFrom(MAPPER.reader(schema), input, Map.class, false);
         assertEquals(Collections.singletonMap("firstName", "Bob"), result);
     }
 

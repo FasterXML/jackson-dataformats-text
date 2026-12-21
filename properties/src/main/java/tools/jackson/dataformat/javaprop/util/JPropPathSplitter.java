@@ -62,7 +62,8 @@ public abstract class JPropPathSplitter
      * Main access method for splitting key into one or more segments and using
      * segmentation to add the String value as a node in its proper location.
      * 
-     * @return Newly added node
+     * @return Newly added node; or {@code null} if entry was skipped (key
+     *    does not start with {@link JavaPropsSchema#prefix()})
      */
     public abstract JPropNode splitAndAdd(JPropNode parent,
             String key, String value);
@@ -368,6 +369,15 @@ public abstract class JPropPathSplitter
         protected final int _indexFirstChar;
         protected final JPropPathSplitter _simpleSplitter;
 
+        /**
+         * Prefix to strip, including trailing path separator; or {@code null}
+         * if none.
+         *<p>
+         * NOTE: since 3.4 always {@code null} for instances created via
+         * {@link JPropPathSplitter#create}, as prefix is handled by
+         * {@link PrefixSkippingSplitter} for all splitter types: retained
+         * for callers that pass prefix directly to constructor.
+         */
         protected final String _prefix;
 
         /**
@@ -421,7 +431,8 @@ public abstract class JPropPathSplitter
         public JPropNode splitAndAdd(JPropNode parent,
                 String key, String value)
         {
-            // [dataformats-text#100]: handle possible prefix
+            // [dataformats-text#100]: handle possible prefix (only if passed
+            // directly to constructor: see `PrefixSkippingSplitter`)
             if (_prefix != null) {
                 if (!key.startsWith(_prefix)) {
                     return null;
