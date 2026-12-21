@@ -77,7 +77,12 @@ public class JavaPropsSchema
      * with a child called "b" and "a###.b" produces a segment called "a#.b".
      * Finally, "a#b" produces a segment called "a#b" - the escape processing is only used
      * immediately prior to the path separator.
-     * 
+     *<p>
+     * Affects both reading and writing (latter since 3.4): when writing, path
+     * separators within property names are escaped, and escape characters at
+     * the end of a name are doubled if nested content follows, so that output
+     * reads back with the same structure.
+     *<p>
      * Any escape character may be used.
      * Backslash ('\\') is the most obvious candidate but be aware that the JDK Properties
      * loader has its own rules for escape processing (documented in the Javadoc for 
@@ -251,7 +256,12 @@ public class JavaPropsSchema
      * with a child called "b" and "a###.b" produces a segment called "a#.b".
      * Finally, "a#b" produces a segment called "a#b" - the escape processing is only used
      * immediately prior to the path separator.
-     * 
+     *<p>
+     * Affects both reading and writing (latter since 3.4): when writing, path
+     * separators within property names are escaped, and escape characters at
+     * the end of a name are doubled if nested content follows, so that output
+     * reads back with the same structure.
+     *<p>
      * Any escape character may be used.
      * Backslash ('\\') is the most obvious candidate but be aware that the JDK Properties
      * loader has its own rules for escape processing (documented in the Javadoc for 
