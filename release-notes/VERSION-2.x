@@ -22,6 +22,15 @@ Active Maintainers:
   after reaching end-of-input
  (reported, fix contributed by @franz1981)
 
+2.23.2 (not yet released)
+
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
+#833: (yaml) Limit total number of events `YAMLAnchorReplayingParser` replays
+  for aliases (GHSA-69r6-pqjf-63xx)
+ (reported by @gtkrish85)
+ (fix by @Support-itecz)
+
 2.23.1 (12-Dec-2026)
 
 #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
@@ -99,6 +108,15 @@ No changes since 2.22.0
 #601: (csv) Reader should allow separating plain `nullValue` and quoted
   value `"nullValue"`
  (requested by Dmitry B)
+
+2.21.11 (not yet released)
+
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
+#833: (yaml) Limit total number of events `YAMLAnchorReplayingParser` replays
+  for aliases (GHSA-69r6-pqjf-63xx)
+ (reported by @gtkrish85)
+ (fix by @Support-itecz)
 
 2.21.10 (12-Dec-2026)
 
