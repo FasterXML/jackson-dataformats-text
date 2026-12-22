@@ -101,7 +101,7 @@ public class YAMLFactoryBuilder
         _version = base._version;
         _schema  = base._schema;
         _quotingChecker = base._quotingChecker;
-        _loadSettings = base._loadSettings;
+        _loadSettings = base._configuredLoadSettings;
         _dumpSettings = base._dumpSettings;
     }
 

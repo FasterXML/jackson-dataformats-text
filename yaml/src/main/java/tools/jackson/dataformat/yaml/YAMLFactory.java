@@ -4,7 +4,6 @@ import java.io.*;
 
 import org.snakeyaml.engine.v2.api.DumpSettings;
 import org.snakeyaml.engine.v2.api.LoadSettings;
-import org.snakeyaml.engine.v2.api.LoadSettingsBuilder;
 import org.snakeyaml.engine.v2.common.SpecVersion;
 import org.snakeyaml.engine.v2.schema.CoreSchema;
 import org.snakeyaml.engine.v2.schema.FailsafeSchema;
@@ -71,7 +70,11 @@ public class YAMLFactory
      * left as {@code null} for backwards compatibility (which means
      * whatever default settings {@code snakeyaml-engine} deems best).
      */
-    protected final LoadSettings _loadSettings;    
+    protected final transient LoadSettings _loadSettings;
+
+    // Only schema-derived settings can be reconstructed. Keep explicit settings
+    // in the serialized state so custom configuration is never silently lost.
+    final LoadSettings _configuredLoadSettings;
 
     /**
      * Configuration for underlying generator to follow, if specified;
@@ -112,6 +115,7 @@ public class YAMLFactory
         _version = null;
         _schema  = null;
         _quotingChecker = StringQuotingChecker.Default.instance();
+        _configuredLoadSettings = null;
         _loadSettings = null;
         _dumpSettings = null;
     }
@@ -122,7 +126,8 @@ public class YAMLFactory
         _version = src._version;
         _schema  = src._schema;
         _quotingChecker = src._quotingChecker;
-        _loadSettings = src._loadSettings;
+        _configuredLoadSettings = src._configuredLoadSettings;
+        _loadSettings = _resolveLoadSettings();
         _dumpSettings = src._dumpSettings;
     }
 
@@ -138,26 +143,24 @@ public class YAMLFactory
         _schema  = b.yamlSchema();
         _quotingChecker = b.stringQuotingChecker();
 
-        if (b.loadSettings() == null) {
-            LoadSettingsBuilder builder = LoadSettings.builder();
-            if (_schema != null) {
-                Schema s = switch (_schema) {
-                    case FAILSAFE -> new FailsafeSchema();
-                    case JSON -> new JsonSchema();
-                    case CORE -> new CoreSchema();
-                    default -> null;
-                };
-                if (s != null) {
-                    builder.setSchema(s);
-                }
-            }
-            _loadSettings = builder.build();
-        }
-        else {
-            _loadSettings = b.loadSettings();
-        }
-
+        _configuredLoadSettings = b.loadSettings();
+        _loadSettings = _resolveLoadSettings();
         _dumpSettings = b.dumpSettings();
+    }
+
+    private LoadSettings _resolveLoadSettings() {
+        if (_configuredLoadSettings != null) {
+            return _configuredLoadSettings;
+        }
+        if (_schema == null) {
+            return LoadSettings.builder().build();
+        }
+        Schema schema = switch (_schema) {
+            case FAILSAFE -> new FailsafeSchema();
+            case JSON -> new JsonSchema();
+            case CORE -> new CoreSchema();
+        };
+        return LoadSettings.builder().setSchema(schema).build();
     }
 
     @Override

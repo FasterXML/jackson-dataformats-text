@@ -3,13 +3,41 @@ package tools.jackson.dataformat.yaml;
 import java.io.*;
 import java.util.Arrays;
 
+import org.junit.jupiter.api.Test;
+import org.snakeyaml.engine.v2.api.LoadSettings;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class JDKSerializabilityTest extends ModuleTestBase
 {
+    @Test
+    public void testBuilderFactory() throws Exception {
+        YAMLFactory factory = YAMLFactory.builder().build().rebuild().build();
+        YAMLMapper mapper = serializeAndDeserialize(new YAMLMapper(factory));
+        assertEquals(42, mapper.readValue("42", Object.class));
+    }
+
+    @Test
+    public void testFailsafeSchema() throws Exception {
+        YAMLFactory factory = YAMLFactory.builder().yamlSchema(YAMLSchema.FAILSAFE).build();
+        YAMLMapper mapper = serializeAndDeserialize(new YAMLMapper(factory));
+        assertEquals("42", mapper.readValue("42", Object.class));
+    }
+
+    @Test
+    public void testCustomSettingsAreNotSilentlyDiscarded() {
+        LoadSettings settings = LoadSettings.builder().setLabel("custom").build();
+        YAMLFactory factory = YAMLFactory.builder().loadSettings(settings).build();
+        assertSame(settings, factory.rebuild().loadSettings());
+        assertThrows(NotSerializableException.class,
+                () -> serializeAndDeserialize(new YAMLMapper(factory)));
+    }
+
+    @Test
     public void testApacheMapperWithModule() throws Exception {
         // very simple validation: should still work wrt serialization
         YAMLMapper unfrozenMapper = serializeAndDeserialize(new YAMLMapper());
