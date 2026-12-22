@@ -14,6 +14,11 @@ Active Maintainers:
 === Releases ===
 ------------------------------------------------------------------------
 
+2.23.2 (not yet released)
+
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
+
 2.23.1 (12-Dec-2026)
 
 #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
