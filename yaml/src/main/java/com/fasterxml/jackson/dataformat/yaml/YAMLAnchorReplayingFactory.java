@@ -58,30 +58,24 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
 
     public YAMLAnchorReplayingFactory(YAMLFactory src, ObjectCodec oc) {
         super(src, oc);
-        if (src instanceof YAMLAnchorReplayingFactory) {
-            YAMLAnchorReplayingFactory arf = (YAMLAnchorReplayingFactory) src;
-            _maxEvents = arf._maxEvents;
-            _maxRefs = arf._maxRefs;
-            _maxReplayedEvents = arf._maxReplayedEvents;
-        } else {
-            _maxEvents = YAMLAnchorReplayingParser.MAX_EVENTS;
-            _maxRefs = YAMLAnchorReplayingParser.MAX_REFS;
-            _maxReplayedEvents = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS;
-        }
+        // limits only exist for this factory type: defaults when copying from plain one
+        final YAMLAnchorReplayingFactory arf = (src instanceof YAMLAnchorReplayingFactory)
+                ? (YAMLAnchorReplayingFactory) src : null;
+        _maxEvents = (arf == null) ? YAMLAnchorReplayingParser.MAX_EVENTS : arf._maxEvents;
+        _maxRefs = (arf == null) ? YAMLAnchorReplayingParser.MAX_REFS : arf._maxRefs;
+        _maxReplayedEvents = (arf == null) ? YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS
+                : arf._maxReplayedEvents;
     }
 
     protected YAMLAnchorReplayingFactory(YAMLFactoryBuilder b) {
         super(b);
-        if (b instanceof YAMLAnchorReplayingFactoryBuilder) {
-            YAMLAnchorReplayingFactoryBuilder arb = (YAMLAnchorReplayingFactoryBuilder) b;
-            _maxEvents = arb.maxEvents();
-            _maxRefs = arb.maxRefs();
-            _maxReplayedEvents = arb.maxReplayedEvents();
-        } else {
-            _maxEvents = YAMLAnchorReplayingParser.MAX_EVENTS;
-            _maxRefs = YAMLAnchorReplayingParser.MAX_REFS;
-            _maxReplayedEvents = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS;
-        }
+        // likewise, defaults if given plain builder
+        final YAMLAnchorReplayingFactoryBuilder arb = (b instanceof YAMLAnchorReplayingFactoryBuilder)
+                ? (YAMLAnchorReplayingFactoryBuilder) b : null;
+        _maxEvents = (arb == null) ? YAMLAnchorReplayingParser.MAX_EVENTS : arb.maxEvents();
+        _maxRefs = (arb == null) ? YAMLAnchorReplayingParser.MAX_REFS : arb.maxRefs();
+        _maxReplayedEvents = (arb == null) ? YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS
+                : arb.maxReplayedEvents();
     }
 
     /**
@@ -116,30 +110,30 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
 
     @Override
     protected YAMLParser _createParser(InputStream input, IOContext ctxt) throws IOException {
-        return new YAMLAnchorReplayingParser(ctxt, _parserFeatures, _yamlParserFeatures,
-                _loaderOptions, _objectCodec,
-                _createReader(input, (JsonEncoding) null, ctxt),
-                _maxEvents, _maxRefs, _maxReplayedEvents);
+        return _newParser(ctxt, _createReader(input, (JsonEncoding) null, ctxt));
     }
 
     @Override
     protected YAMLParser _createParser(Reader r, IOContext ctxt) throws IOException {
-        return new YAMLAnchorReplayingParser(ctxt, _parserFeatures, _yamlParserFeatures,
-                _loaderOptions, _objectCodec, r,
-                _maxEvents, _maxRefs, _maxReplayedEvents);
+        return _newParser(ctxt, r);
     }
 
     @Override
     protected YAMLParser _createParser(char[] data, int offset, int len, IOContext ctxt, boolean recyclable) throws IOException {
-        return new YAMLAnchorReplayingParser(ctxt, _parserFeatures, _yamlParserFeatures,
-                _loaderOptions, _objectCodec, new CharArrayReader(data, offset, len),
-                _maxEvents, _maxRefs, _maxReplayedEvents);
+        return _newParser(ctxt, new CharArrayReader(data, offset, len));
     }
 
     @Override
     protected YAMLParser _createParser(byte[] data, int offset, int len, IOContext ctxt) throws IOException {
+        return _newParser(ctxt, _createReader(data, offset, len, (JsonEncoding) null, ctxt));
+    }
+
+    /**
+     * @since 2.24
+     */
+    private YAMLAnchorReplayingParser _newParser(IOContext ctxt, Reader r) {
         return new YAMLAnchorReplayingParser(ctxt, _parserFeatures, _yamlParserFeatures,
-                _loaderOptions, _objectCodec, _createReader(data, offset, len, (JsonEncoding) null, ctxt),
+                _loaderOptions, _objectCodec, r,
                 _maxEvents, _maxRefs, _maxReplayedEvents);
     }
 }

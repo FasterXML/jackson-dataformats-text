@@ -141,31 +141,22 @@ public class AnchorReplayLimitsConfigTest
     public void testRaiseMaxRefs() throws Exception
     {
         final int COUNT = YAMLAnchorReplayingParser.MAX_REFS + 1;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < COUNT; ++i) {
-            sb.append("k").append(i).append(": &a").append(i).append(" 1\n");
-        }
         YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
                 .maxRefs(COUNT).build();
-        assertEquals(2 + 2 * COUNT, _readAll(f, sb.toString()));
+        assertEquals(2 + 2 * COUNT,
+                _readAll(f, AnchorReplayLimitsTest._anchoredScalars(COUNT)));
     }
 
     @Test
     public void testRaiseMaxEvents() throws Exception
     {
         final int COUNT = YAMLAnchorReplayingParser.MAX_EVENTS + 10;
-        StringBuilder sb = new StringBuilder("big: &big [");
-        for (int i = 0; i < COUNT; ++i) {
-            if (i > 0) {
-                sb.append(',');
-            }
-            sb.append(i);
-        }
-        // and replay once to see limit applies to that part too
-        sb.append("]\ncopy: *big\n");
         YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
                 .maxEvents(COUNT + 2).build();
-        assertEquals(4 + 2 * (COUNT + 2), _readAll(f, sb.toString()));
+        // replayed once, to see limit applies to that part too
+        // root Object, 2 names, Array with the alias; anchored Array itself and its copy
+        assertEquals(6 + 2 * (COUNT + 2),
+                _readAll(f, AnchorReplayLimitsTest._anchorAndAliases(COUNT, 1)));
     }
 
     @Test
@@ -175,25 +166,11 @@ public class AnchorReplayLimitsConfigTest
         final int ITEMS = YAMLAnchorReplayingParser.MAX_EVENTS - 10;
         final int PER_ALIAS = ITEMS + 1;
         final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS / PER_ALIAS + 1;
-        StringBuilder sb = new StringBuilder("a: &a [");
-        for (int i = 0; i < ITEMS; ++i) {
-            if (i > 0) {
-                sb.append(',');
-            }
-            sb.append('x');
-        }
-        sb.append("]\nb: [");
-        for (int i = 0; i < ALIASES; ++i) {
-            if (i > 0) {
-                sb.append(',');
-            }
-            sb.append("*a");
-        }
-        sb.append("]\n");
         YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
                 .maxReplayedEvents(ALIASES * PER_ALIAS).build();
         // root Object, 2 names, Array of aliases; anchored Array itself and its copies
-        assertEquals(6 + (1 + ALIASES) * (ITEMS + 2), _readAll(f, sb.toString()));
+        assertEquals(6 + (1 + ALIASES) * (ITEMS + 2),
+                _readAll(f, AnchorReplayLimitsTest._anchorAndAliases(ITEMS, ALIASES)));
     }
 
     /*
@@ -235,16 +212,14 @@ public class AnchorReplayLimitsConfigTest
     @Test
     public void testSettingsRetainedByCopy() throws Exception
     {
-        YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
-                .maxEvents(7).maxRefs(2).maxReplayedEvents(8).build();
+        YAMLAnchorReplayingFactory f = _lowLimitsFactory();
         _verifyLowLimits(f.copy());
     }
 
     @Test
     public void testSettingsRetainedByRebuild() throws Exception
     {
-        YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
-                .maxEvents(7).maxRefs(2).maxReplayedEvents(8).build();
+        YAMLAnchorReplayingFactory f = _lowLimitsFactory();
         YAMLAnchorReplayingFactoryBuilder b = f.rebuild();
         assertEquals(7, b.maxEvents());
         assertEquals(2, b.maxRefs());
@@ -258,8 +233,7 @@ public class AnchorReplayLimitsConfigTest
     @Test
     public void testSettingsRetainedByJDKSerialization() throws Exception
     {
-        YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
-                .maxEvents(7).maxRefs(2).maxReplayedEvents(8).build();
+        YAMLAnchorReplayingFactory f = _lowLimitsFactory();
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             out.writeObject(f);
@@ -271,6 +245,12 @@ public class AnchorReplayLimitsConfigTest
         }
         assertEquals(YAMLAnchorReplayingFactory.class, ob.getClass());
         _verifyLowLimits((YAMLAnchorReplayingFactory) ob);
+    }
+
+    // Factory with limits that `_verifyLowLimits()` checks for
+    private YAMLAnchorReplayingFactory _lowLimitsFactory() {
+        return YAMLAnchorReplayingFactory.builder()
+                .maxEvents(7).maxRefs(2).maxReplayedEvents(8).build();
     }
 
     // Verifies limits of 7 events, 2 refs, 8 replayed events
