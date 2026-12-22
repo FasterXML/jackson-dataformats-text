@@ -21,6 +21,9 @@ Active Maintainers:
 #814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
   after reaching end-of-input
  (reported, fix contributed by @franz1981)
+#834: (yaml) Allow configuring limits of `YAMLAnchorReplayingParser`
+  (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via new
+  `YAMLAnchorReplayingFactory.builder()`
 
 2.23.2 (not yet released)
 
