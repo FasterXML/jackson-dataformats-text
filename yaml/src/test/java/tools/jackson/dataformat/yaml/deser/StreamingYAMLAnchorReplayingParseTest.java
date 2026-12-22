@@ -3,6 +3,7 @@ package tools.jackson.dataformat.yaml.deser;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
+import tools.jackson.core.exc.StreamReadException;
 
 import tools.jackson.dataformat.yaml.ModuleTestBase;
 import tools.jackson.dataformat.yaml.YAMLAnchorReplayingFactory;
@@ -422,5 +423,63 @@ public class StreamingYAMLAnchorReplayingParseTest extends ModuleTestBase {
         assertNull(p.nextToken());
 
         p.close();
+    }
+
+    // [dataformats-text#829]: anchors are scoped to the document that defines them
+    @Test
+    public void testAnchorNotVisibleInNextDocument() {
+        final String YAML =
+"---\n"
++"a: &a [1, 2]\n"
++"---\n"
++"b: *a\n"
+;
+        try (JsonParser p = MAPPER.createParser(YAML)) {
+            // First document is fine
+            assertToken(JsonToken.START_OBJECT, p.nextToken());
+            assertToken(JsonToken.PROPERTY_NAME, p.nextToken());
+            assertToken(JsonToken.START_ARRAY, p.nextToken());
+            assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+            assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+            assertToken(JsonToken.END_ARRAY, p.nextToken());
+            assertToken(JsonToken.END_OBJECT, p.nextToken());
+
+            // But second refers to an anchor it does not define
+            assertToken(JsonToken.START_OBJECT, p.nextToken());
+            assertToken(JsonToken.PROPERTY_NAME, p.nextToken());
+            try {
+                p.nextToken();
+                fail("Should not pass");
+            } catch (StreamReadException e) {
+                verifyException(e, "invalid alias: a");
+            }
+        }
+    }
+
+    // [dataformats-text#829]: ... but each document may (re)define and use its own
+    @Test
+    public void testAnchorRedefinedInNextDocument() {
+        final String YAML =
+"---\n"
++"a: &a 1\n"
++"b: *a\n"
++"---\n"
++"a: &a 2\n"
++"b: *a\n"
+;
+        try (JsonParser p = MAPPER.createParser(YAML)) {
+            for (int doc = 1; doc <= 2; ++doc) {
+                assertToken(JsonToken.START_OBJECT, p.nextToken());
+                assertToken(JsonToken.PROPERTY_NAME, p.nextToken());
+                assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+                assertEquals(doc, p.getIntValue());
+                assertToken(JsonToken.PROPERTY_NAME, p.nextToken());
+                assertEquals("b", p.getString());
+                assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+                assertEquals(doc, p.getIntValue());
+                assertToken(JsonToken.END_OBJECT, p.nextToken());
+            }
+            assertNull(p.nextToken());
+        }
     }
 }

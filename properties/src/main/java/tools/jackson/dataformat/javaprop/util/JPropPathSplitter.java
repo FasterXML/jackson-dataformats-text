@@ -24,19 +24,21 @@ public abstract class JPropPathSplitter
         String sep = schema.pathSeparator();
         final Markers indexMarker = schema.indexMarker();
 
-        // First: index marker in use?
-        if (indexMarker == null) { // nope, only path separator, if anything
-            // and if no separator, can use bogus "splitter":
-            return pathOnlySplitter(schema);
+        final JPropPathSplitter splitter;
+
+        if (indexMarker == null) { // no index marker: only path separator, if anything
+            splitter = pathOnlySplitter(schema);
+        } else if (sep.isEmpty()) { // index marker but no path separator
+            splitter = new IndexOnlySplitter(schema.parseSimpleIndexes(), indexMarker);
+        } else { // both
+            splitter = new FullSplitter(sep, schema.parseSimpleIndexes(),
+                    indexMarker,
+                    pathOnlySplitter(schema),
+                    null, // prefix handled by `PrefixSkippingSplitter`
+                    schema.pathSeparatorEscapeChar());
         }
-        // Yes, got index marker to use. But separator?
-        if (sep.isEmpty()) {
-            return new IndexOnlySplitter(schema.parseSimpleIndexes(), indexMarker);
-        }
-        return new FullSplitter(sep, schema.parseSimpleIndexes(),
-                indexMarker,
-                pathOnlySplitter(schema),
-                schema.prefix());
+        // [dataformats-text#100]: optional prefix to limit entries to bind
+        return PrefixSkippingSplitter.construct(splitter, schema.prefix(), sep);
     }
 
     private static JPropPathSplitter pathOnlySplitter(JavaPropsSchema schema)
@@ -56,7 +58,8 @@ public abstract class JPropPathSplitter
      * Main access method for splitting key into one or more segments and using
      * segmentation to add the String value as a node in its proper location.
      * 
-     * @return Newly added node
+     * @return Newly added node; or {@code null} if entry was skipped (key
+     *    does not start with {@link JavaPropsSchema#prefix()})
      */
     public abstract JPropNode splitAndAdd(JPropNode parent,
             String key, String value);
@@ -113,6 +116,54 @@ public abstract class JPropPathSplitter
     /* Implementations
     /**********************************************************************
      */
+
+    /**
+     * Decorator that implements optional {@link JavaPropsSchema#prefix()}:
+     * entries with a key that does not start with the prefix are skipped, and
+     * the prefix is removed from the key before the actual splitter sees it.
+     * Used for all splitter types, since prefix is independent of path
+     * separator and index marker settings.
+     *
+     * @since 3.4
+     */
+    public static class PrefixSkippingSplitter extends JPropPathSplitter
+    {
+        protected final JPropPathSplitter _splitter;
+
+        /**
+         * Prefix to strip, including trailing path separator (if any).
+         */
+        protected final String _prefix;
+
+        protected PrefixSkippingSplitter(JPropPathSplitter splitter, String prefix) {
+            super(false);
+            _splitter = splitter;
+            _prefix = prefix;
+        }
+
+        /**
+         * @return Given splitter as-is if there is no prefix to strip; otherwise
+         *    splitter decorated to strip the prefix
+         */
+        public static JPropPathSplitter construct(JPropPathSplitter splitter,
+                String prefix, String pathSeparator)
+        {
+            if (prefix == null || prefix.isEmpty()) {
+                return splitter;
+            }
+            return new PrefixSkippingSplitter(splitter, prefix + pathSeparator);
+        }
+
+        @Override
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
+        {
+            if (!key.startsWith(_prefix)) {
+                return null;
+            }
+            return _splitter.splitAndAdd(parent, key.substring(_prefix.length()), value);
+        }
+    }
 
     /**
      * "No-op" implementation that does no splitting and simply adds entries
@@ -293,11 +344,12 @@ public abstract class JPropPathSplitter
         {
             int ix = Integer.parseInt(indexStr);
             Matcher m = _indexMatch.matcher(prefix);
-            if (!m.matches()) {
-                parent = _addSegment(parent, prefix);
-            } else {
+            if (m.matches()) {
                 parent = _splitMore(parent, m.group(1), m.group(2));
-            }
+            } else if (!prefix.isEmpty()) {
+                parent = _addSegment(parent, prefix);
+            } // else nothing before index marker: index applies to parent itself
+              // (root-level array), same as with `FullSplitter`
             return parent.addByIndex(ix);
         }
     }
@@ -314,13 +366,49 @@ public abstract class JPropPathSplitter
         protected final int _indexFirstChar;
         protected final JPropPathSplitter _simpleSplitter;
 
+        /**
+         * Prefix to strip, including trailing path separator; or {@code null}
+         * if none.
+         *<p>
+         * NOTE: since 3.4 always {@code null} for instances created via
+         * {@link JPropPathSplitter#create}, as prefix is handled by
+         * {@link PrefixSkippingSplitter} for all splitter types: retained
+         * for callers that pass prefix directly to constructor.
+         */
         protected final String _prefix;
+
+        /**
+         * Escape character for path separators, or {@code '\0'} if escaping
+         * is not in use.
+         *
+         * @since 3.4
+         */
+        protected final char _pathSeparatorEscapeChar;
 
         public FullSplitter(String pathSeparator, boolean useSimpleIndex,
                 Markers indexMarker, JPropPathSplitter fallbackSplitter,
                 String prefix)
         {
+            this(pathSeparator, useSimpleIndex, indexMarker, fallbackSplitter,
+                    prefix, '\0');
+        }
+
+        /**
+         * @param pathSeparatorEscapeChar Character that escapes path separator
+         *    (see {@link JavaPropsSchema#pathSeparatorEscapeChar()}), or
+         *    {@code '\0'} for none; only used with single-character separator
+         *
+         * @since 3.4
+         */
+        public FullSplitter(String pathSeparator, boolean useSimpleIndex,
+                Markers indexMarker, JPropPathSplitter fallbackSplitter,
+                String prefix, char pathSeparatorEscapeChar)
+        {
             super(useSimpleIndex);
+            // [dataformats-text#798]: as with path-only splitters, escaping is only
+            // supported for single-character separators
+            _pathSeparatorEscapeChar = (pathSeparator.length() == 1)
+                    ? pathSeparatorEscapeChar : '\0';
             String startMarker = indexMarker.getStart();
             _indexFirstChar = startMarker.charAt(0);
             _simpleSplitter = fallbackSplitter;
@@ -352,30 +440,66 @@ public abstract class JPropPathSplitter
             }
             Matcher m = _indexMatch.matcher(key);
             int start = 0;
+            // [dataformats-text#798]: start of current segment, if it contains
+            // escaped path separator(s); rest is then `key` from `start`
+            StringBuilder escaped = null;
 
             while (m.find()) {
                 // which match did we get? Either path separator (1), or index (2)
                 int ix = m.start(1);
 
                 if (ix >= 0) { // path separator...
-                    if (ix > start) {
-                        String segment = key.substring(start, ix);
-                        parent = _addSegment(parent, segment);
+                    // [dataformats-text#798]: ...possibly escaped; escape chars handled
+                    // as with `CharPathOnlySplitter` (but empty segments always skipped)
+                    int escStart = ix;
+                    if (_pathSeparatorEscapeChar != 0) {
+                        while ((escStart > start)
+                                && (key.charAt(escStart - 1) == _pathSeparatorEscapeChar)) {
+                            --escStart;
+                        }
+                    }
+                    final int escCount = ix - escStart;
+                    // half of escape chars (rounded up) are dropped
+                    final int end = ix - ((escCount + 1) >> 1);
+                    if ((escCount & 1) == 0) { // none, or even (escape each other): segment ends
+                        parent = _addSegment(parent, escaped, key, start, end);
+                        escaped = null;
+                    } else { // odd: separator is part of name
+                        if (escaped == null) {
+                            escaped = new StringBuilder();
+                        }
+                        escaped.append(key, start, end).append(key, ix, m.end(1));
                     }
                     start = m.end(1);
                     continue;
                 }
                 // no, index marker, with contents
-                ix = m.start(2);
-                if (ix > start) {
-                    String segment = key.substring(start, ix);
-                    parent = _addSegment(parent, segment);
-                }
+                parent = _addSegment(parent, escaped, key, start, m.start(2));
+                escaped = null;
                 start = m.end(2);
                 ix = Integer.parseInt(m.group(3));
                 parent = parent.addByIndex(ix);
             }
-            return _lastSegment(parent, key, start, key.length()).setValue(value);
+            return _addSegment(parent, escaped, key, start, key.length()).setValue(value);
+        }
+
+        /**
+         * Helper method for adding segment that consists of {@code escaped}
+         * (if not {@code null}) followed by {@code key} from {@code start}
+         * to {@code end}; nothing is added for an empty segment.
+         *
+         * @since 3.4
+         */
+        private JPropNode _addSegment(JPropNode parent, StringBuilder escaped,
+                String key, int start, int end)
+        {
+            if (escaped != null) {
+                return _addSegment(parent, escaped.append(key, start, end).toString());
+            }
+            if (start < end) {
+                return _addSegment(parent, key.substring(start, end));
+            }
+            return parent;
         }
     }
 }

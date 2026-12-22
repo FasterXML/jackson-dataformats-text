@@ -117,14 +117,26 @@ Francesco Nigro (@franz1981)
    `BufferRecycler` from the pool per parser and never gives it back
   (3.3.2)
 
+Krishnamoorthy Thirunavukkarasu (@gtkrish85)
+ * Reported #833: (yaml) Limit total number of events `YAMLAnchorReplayingParser`
+   replays for aliases (GHSA-69r6-pqjf-63xx)
+  (3.1.11)
+
 Itecz Solution (@Support-itecz)
  * Fixed #778: (csv) Value starting with `#` in first column not quoted in (default) loose
    quoting mode if column separator below `#` (like tab or space) and schema
    allows comments: row then skipped as a comment when read back
   (3.4.0)
+ * Reported, fixed #798: (properties) `JavaPropsGenerator` does not escape path separator
+   in property names, so output written with `pathSeparatorEscapeChar` does not
+   read back
+  (3.4.0)
  * Reported, fixed #823: (csv) `CsvParser` does not detect duplicate header columns that
    `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
   (3.4.0)
+ * Contributed fix for #833: (yaml) Limit total number of events
+   `YAMLAnchorReplayingParser` replays for aliases (GHSA-69r6-pqjf-63xx)
+  (3.1.11)
 
 @jefferyyuan
  * Requested #14: (csv) Support multi-character column separators

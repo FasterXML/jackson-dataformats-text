@@ -77,7 +77,12 @@ public class JavaPropsSchema
      * with a child called "b" and "a###.b" produces a segment called "a#.b".
      * Finally, "a#b" produces a segment called "a#b" - the escape processing is only used
      * immediately prior to the path separator.
-     * 
+     *<p>
+     * Affects both reading and writing (latter since 3.4): when writing, path
+     * separators within property names are escaped, and escape characters at
+     * the end of a name are doubled if nested content follows, so that output
+     * reads back with the same structure.
+     *<p>
      * Any escape character may be used.
      * Backslash ('\\') is the most obvious candidate but be aware that the JDK Properties
      * loader has its own rules for escape processing (documented in the Javadoc for 
@@ -251,7 +256,12 @@ public class JavaPropsSchema
      * with a child called "b" and "a###.b" produces a segment called "a#.b".
      * Finally, "a#b" produces a segment called "a#b" - the escape processing is only used
      * immediately prior to the path separator.
-     * 
+     *<p>
+     * Affects both reading and writing (latter since 3.4): when writing, path
+     * separators within property names are escaped, and escape characters at
+     * the end of a name are doubled if nested content follows, so that output
+     * reads back with the same structure.
+     *<p>
      * Any escape character may be used.
      * Backslash ('\\') is the most obvious candidate but be aware that the JDK Properties
      * loader has its own rules for escape processing (documented in the Javadoc for 
@@ -355,7 +365,15 @@ public class JavaPropsSchema
     /**
      * Mutant factory for constructing schema instance where specified
      * prefix is prepended before logical path when generator writes output
-     * and removed by parser before binding back as properties.
+     * and removed by parser before binding back as properties: entries
+     * with key that does not start with the prefix are skipped by parser.
+     *<p>
+     * Path separator (see {@link #pathSeparator()}) is added between prefix
+     * and the logical path. If schema has no path separator
+     * (see {@link #withoutPathSeparator()}), prefix is used as-is, so it
+     * should include a delimiter of its own (like {@code "app."}): otherwise
+     * parser also matches unrelated keys that merely start with same
+     * characters (prefix {@code "p"} would match key {@code "port"}).
      */
     public JavaPropsSchema withPrefix(String v) {
         if (_equals(v, _prefix)) {

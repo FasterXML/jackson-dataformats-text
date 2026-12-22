@@ -1,6 +1,7 @@
 package tools.jackson.dataformat.javaprop;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -159,6 +160,22 @@ public class ArrayParsingTest extends ModuleTestBase
         assertEquals(2, result.p.get(0).y);
         assertEquals(3, result.p.get(1).x);
         assertEquals(4, result.p.get(1).y);
+    }
+
+    // [dataformats-text#813]: key that is only an index marker refers to
+    // root value itself (root-level array), also when there is no path
+    // separator (and regardless of prefix), same as with default schema
+    @Test
+    public void testRootArrayWithIndexMarkerNoPathSeparator() throws Exception
+    {
+        final String INPUT = "[1]=a\n[2]=b\n";
+        final List<String> EXP = Arrays.asList("a", "b");
+
+        assertEquals(EXP, _mapFrom(MAPPER.reader(JavaPropsSchema.emptySchema()),
+                INPUT, List.class, false));
+        assertEquals(EXP, _mapFrom(MAPPER.reader(JavaPropsSchema.emptySchema()
+                .withoutPathSeparator()),
+                INPUT, List.class, false));
     }
 
     @Test
