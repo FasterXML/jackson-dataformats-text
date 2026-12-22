@@ -524,7 +524,10 @@ public abstract class JavaPropsGenerator
             return writeNull();
         }
         _verifyValueWrite("write number");
-        _writeUnescapedEntry(encodedValue);
+        // Text comes from the caller, not from a Java number, so it needs the same
+        // escaping as a String value: a line feed in it would otherwise be read back
+        // as the start of further properties.
+        _writeEscapedEntry(encodedValue);
         return this;
     }
 
