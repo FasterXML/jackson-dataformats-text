@@ -1064,12 +1064,18 @@ final class TomlGenerator extends GeneratorBase
      * and float tokens are limited to digits, letters (hex digits, {@code inf},
      * {@code nan}), sign, underscore separators and decimal point, so anything
      * else would end the value and turn the rest of the text into document content.
+     * Empty text is rejected too, as it would leave the entry without a value.
+     * Note that this only checks characters, not number syntax: text that passes
+     * is not necessarily a valid TOML number.
      * To be called before {@link #_verifyValueWrite} so that nothing is written
      * for a value that is rejected.
      *
      * @since 3.4
      */
     private void _verifyNumberText(String text) throws JacksonException {
+        if (text.isEmpty()) {
+            throw new TomlStreamWriteException(this, "Number value is empty");
+        }
         for (int i = 0, len = text.length(); i < len; ++i) {
             char c = text.charAt(i);
             if (!((c >= '0' && c <= '9')

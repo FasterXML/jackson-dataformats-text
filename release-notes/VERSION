@@ -38,7 +38,8 @@ implementations)
  (reported, fix by @Support-itecz)
 #828: (properties, toml) `writeNumber(String)` writes text as-is, so linefeed
   in it adds extra entries to output: `JavaPropsGenerator` now escapes text,
-  `TomlGenerator` fails on text that is not valid TOML number
+  `TomlGenerator` fails on empty text and on characters that cannot be part
+  of TOML number
  (fix by @Support-itecz)
 
 3.3.2 (not yet released)

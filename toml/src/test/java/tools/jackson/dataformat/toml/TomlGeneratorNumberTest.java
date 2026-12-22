@@ -267,6 +267,23 @@ public class TomlGeneratorNumberTest extends TomlMapperTestBase
         }
     }
 
+    // Empty text would leave entry without value (or, in array, drop an element)
+    @Test
+    public void testEncodedNumberEmpty() {
+        StringWriter w = new StringWriter();
+        try (JsonGenerator g = DEFAULT_MAPPER.createGenerator(w)) {
+            g.writeStartObject();
+            g.writeName("abc");
+            TomlStreamWriteException e = assertThrows(TomlStreamWriteException.class,
+                    () -> g.writeNumber(""));
+            assertTrue(e.getMessage().startsWith("Number value is empty"),
+                    e.getMessage());
+            g.writeNumber(0);
+            g.writeEndObject();
+        }
+        assertEquals("abc = 0\n", w.toString());
+    }
+
     @Test
     public void testCustomNumberCannotAddKeys() {
         Map<String, Object> input = Collections.singletonMap("value",
