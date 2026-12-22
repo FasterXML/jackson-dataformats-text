@@ -58,6 +58,11 @@ No changes since 2.22.0
   value `"nullValue"`
  (requested by Dmitry B)
 
+2.21.11 (not yet released)
+
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
+
 2.21.10 (12-Dec-2026)
 
 #793: (csv) Header column limit violation reported as "Internal error"

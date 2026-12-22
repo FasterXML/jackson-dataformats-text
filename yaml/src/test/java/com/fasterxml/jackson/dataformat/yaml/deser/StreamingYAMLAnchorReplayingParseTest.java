@@ -8,6 +8,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLAnchorReplayingFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class StreamingYAMLAnchorReplayingParseTest extends ModuleTestBase
 {
@@ -422,5 +423,65 @@ public class StreamingYAMLAnchorReplayingParseTest extends ModuleTestBase
         assertNull(p.nextToken());
 
         p.close();
+    }
+
+    // [dataformats-text#829]: anchors are scoped to the document that defines them
+    @Test
+    public void testAnchorNotVisibleInNextDocument() throws Exception
+    {
+        final String YAML =
+"---\n"
++"a: &a [1, 2]\n"
++"---\n"
++"b: *a\n"
+;
+        try (JsonParser p = YAML_F.createParser(YAML)) {
+            // First document is fine
+            assertToken(JsonToken.START_OBJECT, p.nextToken());
+            assertToken(JsonToken.FIELD_NAME, p.nextToken());
+            assertToken(JsonToken.START_ARRAY, p.nextToken());
+            assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+            assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+            assertToken(JsonToken.END_ARRAY, p.nextToken());
+            assertToken(JsonToken.END_OBJECT, p.nextToken());
+
+            // But second refers to an anchor it does not define
+            assertToken(JsonToken.START_OBJECT, p.nextToken());
+            assertToken(JsonToken.FIELD_NAME, p.nextToken());
+            try {
+                p.nextToken();
+                fail("Should not pass");
+            } catch (JsonParseException e) {
+                verifyException(e, "invalid alias a");
+            }
+        }
+    }
+
+    // [dataformats-text#829]: ... but each document may (re)define and use its own
+    @Test
+    public void testAnchorRedefinedInNextDocument() throws Exception
+    {
+        final String YAML =
+"---\n"
++"a: &a 1\n"
++"b: *a\n"
++"---\n"
++"a: &a 2\n"
++"b: *a\n"
+;
+        try (JsonParser p = YAML_F.createParser(YAML)) {
+            for (int doc = 1; doc <= 2; ++doc) {
+                assertToken(JsonToken.START_OBJECT, p.nextToken());
+                assertToken(JsonToken.FIELD_NAME, p.nextToken());
+                assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+                assertEquals(doc, p.getIntValue());
+                assertToken(JsonToken.FIELD_NAME, p.nextToken());
+                assertEquals("b", p.getText());
+                assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+                assertEquals(doc, p.getIntValue());
+                assertToken(JsonToken.END_OBJECT, p.nextToken());
+            }
+            assertNull(p.nextToken());
+        }
     }
 }
