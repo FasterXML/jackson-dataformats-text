@@ -21,6 +21,9 @@ Active Maintainers:
 #814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
   after reaching end-of-input
  (reported, fix contributed by @franz1981)
+
+2.23.2 (not yet released)
+
 #829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
   of earlier documents
 
@@ -101,6 +104,11 @@ No changes since 2.22.0
 #601: (csv) Reader should allow separating plain `nullValue` and quoted
   value `"nullValue"`
  (requested by Dmitry B)
+
+2.21.11 (not yet released)
+
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
 
 2.21.10 (12-Dec-2026)
 
