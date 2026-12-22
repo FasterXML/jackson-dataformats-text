@@ -106,4 +106,35 @@ public class AnchorReplayLimitsTest
                     e.getMessage());
         }
     }
+
+    // Limit is per document: a stream of documents, each within the limit, must pass
+    // even if they replay more than MAX_REPLAYED_EVENTS in total
+    @Test
+    public void testReplayedEventsCountedPerDocument() throws Exception
+    {
+        final int ITEMS = YAMLAnchorReplayingParser.MAX_EVENTS - 10;
+        final int PER_ALIAS = ITEMS + 2;
+        // half of the limit for each document
+        final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS / PER_ALIAS / 2;
+        StringBuilder doc = new StringBuilder("---\na: &a [");
+        for (int i = 0; i < ITEMS; ++i) {
+            if (i > 0) {
+                doc.append(',');
+            }
+            doc.append('x');
+        }
+        doc.append("]\nb: [");
+        for (int i = 0; i < ALIASES; ++i) {
+            if (i > 0) {
+                doc.append(',');
+            }
+            doc.append("*a");
+        }
+        doc.append("]\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 5; ++i) {
+            sb.append(doc);
+        }
+        _readAll(sb.toString());
+    }
 }

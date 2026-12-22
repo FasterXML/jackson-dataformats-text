@@ -67,10 +67,13 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     public static final int MAX_REFS = 9999;
 
     /**
-     * the maximum total number of events to replay for aliases, over the whole input:
+     * the maximum total number of events to replay for aliases, within a single document:
      * {@link #MAX_EVENTS} only limits what a single alias replays, so without this
      * a small document could replay a large anchor any number of times
-     * ("billion laughs" expansion)
+     * ("billion laughs" expansion).
+     * Counted separately for each document of a multi-document stream: anchors do not
+     * carry over from one document to the next either, so every document has to
+     * define the anchors it replays.
      *
      * @since 3.3
      */
@@ -103,7 +106,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     private int globalDepth = 0;
 
     /**
-     * total number of events replayed for aliases so far
+     * total number of events replayed for aliases so far, in the current document
+     *
+     * @since 3.3
      */
     private int replayedEvents = 0;
 
@@ -235,6 +240,11 @@ public class YAMLAnchorReplayingParser extends YAMLParser
             //   of the documents that follow
             if (event instanceof DocumentStartEvent) {
                 referencedObjects.clear();
+                // ... and so is the budget for replaying them. Relies on anchors being
+                // cleared too: if they outlived their document, later documents could
+                // keep replaying a big anchor at a few bytes per alias, each with
+                // a fresh budget.
+                replayedEvents = 0;
                 return event;
             }
 
