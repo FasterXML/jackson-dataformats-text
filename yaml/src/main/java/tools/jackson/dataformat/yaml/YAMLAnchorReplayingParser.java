@@ -203,6 +203,14 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                 event = filterEvent(event);
             }
 
+            // 3.1.11: [dataformats-text#829] anchors are scoped to the document that
+            //   defines them (YAML 1.2, 3.2.2.2), so must not be visible to aliases
+            //   of the documents that follow
+            if (event instanceof DocumentStartEvent) {
+                referencedObjects.clear();
+                return event;
+            }
+
             if (event instanceof AliasEvent alias) {
                 List<Event> events = referencedObjects.get(alias.getAlias().getValue());
                 if (events != null) {
