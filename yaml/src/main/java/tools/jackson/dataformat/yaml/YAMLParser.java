@@ -326,6 +326,8 @@ public class YAMLParser extends ParserBase
         _currentIsAlias = false;
         _binaryValue = null;
         _numTypesValid = NR_UNKNOWN;
+        // [dataformats-text#825]: clear non-finite state from previous token
+        _numberIsNaN = false;
         if (_closed) {
             return null;
         }
