@@ -21,6 +21,8 @@ Active Maintainers:
 #814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
   after reaching end-of-input
  (reported, fix contributed by @franz1981)
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
 
 2.23.1 (12-Dec-2026)
 
