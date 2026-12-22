@@ -1066,6 +1066,8 @@ final class TomlGenerator extends GeneratorBase
      * else would end the value and turn the rest of the text into document content.
      * To be called before {@link #_verifyValueWrite} so that nothing is written
      * for a value that is rejected.
+     *
+     * @since 3.4
      */
     private void _verifyNumberText(String text) throws JacksonException {
         for (int i = 0, len = text.length(); i < len; ++i) {
