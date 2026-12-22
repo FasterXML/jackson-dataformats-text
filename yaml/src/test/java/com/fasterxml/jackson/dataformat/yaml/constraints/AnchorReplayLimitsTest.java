@@ -41,7 +41,7 @@ public class AnchorReplayLimitsTest
         } catch (StreamConstraintsException e) {
             assertEquals("too many references in the document: "+COUNT
                     +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_REFS
-                    +", from `YAMLAnchorReplayingParser.MAX_REFS`)",
+                    +", see `YAMLAnchorReplayingFactoryBuilder.maxRefs()`)",
                     e.getMessage());
         }
     }
@@ -66,7 +66,7 @@ public class AnchorReplayLimitsTest
             assertEquals("too many events to replay: "
                     +(YAMLAnchorReplayingParser.MAX_EVENTS + 1)
                     +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_EVENTS
-                    +", from `YAMLAnchorReplayingParser.MAX_EVENTS`)",
+                    +", see `YAMLAnchorReplayingFactoryBuilder.maxEvents()`)",
                     e.getMessage());
         }
     }
@@ -86,7 +86,7 @@ public class AnchorReplayLimitsTest
         } catch (StreamConstraintsException e) {
             assertEquals("too many events replayed for aliases: "+(ALIASES * PER_ALIAS)
                     +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS
-                    +", from `YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS`)",
+                    +", see `YAMLAnchorReplayingFactoryBuilder.maxReplayedEvents()`)",
                     e.getMessage());
         }
     }

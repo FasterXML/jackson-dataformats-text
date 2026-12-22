@@ -36,6 +36,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
 
     /**
      *  the maximum number of events that can be replayed
+     *<p>
+     * Since 2.24 this is the default: limit can be changed with
+     * {@link YAMLAnchorReplayingFactoryBuilder#maxEvents(int)}.
      */
     public static final int MAX_EVENTS = 9999;
 
@@ -63,6 +66,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
 
     /**
      * the maximum limit of references to remember
+     *<p>
+     * Since 2.24 this is the default: limit can be changed with
+     * {@link YAMLAnchorReplayingFactoryBuilder#maxRefs(int)}.
      */
     public static final int MAX_REFS = 9999;
 
@@ -76,6 +82,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      * Counted separately for each document of a multi-document stream: anchors do not
      * carry over from one document to the next either, so every document has to
      * define the anchors it replays.
+     *<p>
+     * Since 2.24 this is the default: limit can be changed with
+     * {@link YAMLAnchorReplayingFactoryBuilder#maxReplayedEvents(int)}.
      *
      * @since 2.21.11
      */
@@ -123,21 +132,67 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      */
     private boolean recordingSuspended = false;
 
+    /**
+     * Limit in effect for this parser; {@link #MAX_EVENTS} unless configured otherwise.
+     *
+     * @since 2.24
+     */
+    private final int _maxEvents;
+
+    /**
+     * Limit in effect for this parser; {@link #MAX_REFS} unless configured otherwise.
+     *
+     * @since 2.24
+     */
+    private final int _maxRefs;
+
+    /**
+     * Limit in effect for this parser; {@link #MAX_REPLAYED_EVENTS} unless configured
+     * otherwise.
+     *
+     * @since 2.24
+     */
+    private final int _maxReplayedEvents;
+
+    /**
+     * Constructor that uses default limits ({@link #MAX_EVENTS}, {@link #MAX_REFS},
+     * {@link #MAX_REPLAYED_EVENTS}).
+     */
     public YAMLAnchorReplayingParser(IOContext ctxt, int parserFeatures, int formatFeatures, LoaderOptions loaderOptions, ObjectCodec codec, Reader reader) {
+        this(ctxt, parserFeatures, formatFeatures, loaderOptions, codec, reader,
+                MAX_EVENTS, MAX_REFS, MAX_REPLAYED_EVENTS);
+    }
+
+    /**
+     * @param maxEvents Maximum number of events that can be replayed for one alias
+     *    (default: {@link #MAX_EVENTS})
+     * @param maxRefs Maximum number of anchors to remember
+     *    (default: {@link #MAX_REFS})
+     * @param maxReplayedEvents Maximum total number of events to add by replaying
+     *    aliases, within a single document (default: {@link #MAX_REPLAYED_EVENTS})
+     *
+     * @since 2.24
+     */
+    public YAMLAnchorReplayingParser(IOContext ctxt, int parserFeatures, int formatFeatures,
+            LoaderOptions loaderOptions, ObjectCodec codec, Reader reader,
+            int maxEvents, int maxRefs, int maxReplayedEvents) {
         super(ctxt, parserFeatures, formatFeatures, loaderOptions, codec, reader);
+        _maxEvents = maxEvents;
+        _maxRefs = maxRefs;
+        _maxReplayedEvents = maxReplayedEvents;
     }
 
     private void finishContext(AnchorContext context) throws StreamConstraintsException {
-        if (referencedObjects.size() >= MAX_REFS) {
+        if (referencedObjects.size() >= _maxRefs) {
             throw constraintsException("too many references in the document",
-                    referencedObjects.size() + 1, MAX_REFS, "MAX_REFS");
+                    referencedObjects.size() + 1, _maxRefs, "maxRefs");
         }
         referencedObjects.put(context.anchor, context.events);
         if (!tokenStack.isEmpty()) {
             List<Event> events = tokenStack.peek().events;
-            if (events.size() + context.events.size() > MAX_EVENTS) {
+            if (events.size() + context.events.size() > _maxEvents) {
                 throw constraintsException("too many events to replay",
-                        events.size() + context.events.size(), MAX_EVENTS, "MAX_EVENTS");
+                        events.size() + context.events.size(), _maxEvents, "maxEvents");
             }
             events.addAll(context.events);
         }
@@ -207,13 +262,13 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                     // only count the expansion: alias itself is replaced by the first
                     // event, so alias to a scalar (single event) is not charged for
                     replayedEvents += events.size() - 1;
-                    if (replayedEvents > MAX_REPLAYED_EVENTS) {
+                    if (replayedEvents > _maxReplayedEvents) {
                         throw constraintsException("too many events replayed for aliases",
-                                replayedEvents, MAX_REPLAYED_EVENTS, "MAX_REPLAYED_EVENTS");
+                                replayedEvents, _maxReplayedEvents, "maxReplayedEvents");
                     }
-                    if (refEvents.size() + events.size() > MAX_EVENTS) {
+                    if (refEvents.size() + events.size() > _maxEvents) {
                         throw constraintsException("too many events to replay",
-                                refEvents.size() + events.size(), MAX_EVENTS, "MAX_EVENTS");
+                                refEvents.size() + events.size(), _maxEvents, "maxEvents");
                     }
                     refEvents.addAll(events);
                     // 2.21.6: [dataformats-text#707] must NOT return the first replayed
@@ -264,9 +319,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
 
             if (!recordingSuspended && !tokenStack.isEmpty()) {
                 AnchorContext context = tokenStack.peek();
-                if (context.events.size() >= MAX_EVENTS) {
+                if (context.events.size() >= _maxEvents) {
                     throw constraintsException("too many events to replay",
-                            context.events.size() + 1, MAX_EVENTS, "MAX_EVENTS");
+                            context.events.size() + 1, _maxEvents, "maxEvents");
                 }
                 context.events.add(event);
                 if (event instanceof CollectionStartEvent) {
@@ -284,17 +339,17 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     }
 
     /**
-     * Builds exception for one of the {@code MAX_xxx} limits of this class, including both
-     * the count that tripped it and the limit itself (limits are constants, not settings,
-     * so the constant is named to make it discoverable).
+     * Builds exception for one of the limits of this class, including both the count
+     * that tripped it and the limit itself, as well as the
+     * {@link YAMLAnchorReplayingFactoryBuilder} method the limit can be changed with.
      */
     private StreamConstraintsException constraintsException(String problem,
-            int count, int maxAllowed, String constantName)
+            int count, int maxAllowed, String settingName)
     {
         return new StreamConstraintsException(String.format(
-                "%s: %d exceeds the maximum allowed (%d, from `%s.%s`)",
+                "%s: %d exceeds the maximum allowed (%d, see `%s.%s()`)",
                 problem, count, maxAllowed,
-                YAMLAnchorReplayingParser.class.getSimpleName(), constantName));
+                YAMLAnchorReplayingFactoryBuilder.class.getSimpleName(), settingName));
     }
 
     /**
