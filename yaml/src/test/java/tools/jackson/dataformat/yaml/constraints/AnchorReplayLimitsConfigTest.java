@@ -4,8 +4,6 @@ import java.io.*;
 
 import org.junit.jupiter.api.Test;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.exc.StreamConstraintsException;
 import tools.jackson.dataformat.yaml.ModuleTestBase;
 import tools.jackson.dataformat.yaml.YAMLAnchorReplayingFactory;
@@ -35,13 +33,7 @@ public class AnchorReplayLimitsConfigTest
             "a: &a [1, 2]\nb: [*a, *a, *a]\n";
 
     private int _readAll(YAMLFactory f, String doc) throws Exception {
-        int count = 0;
-        try (JsonParser p = f.createParser(ObjectReadContext.empty(), doc)) {
-            while (p.nextToken() != null) {
-                ++count;
-            }
-        }
-        return count;
+        return AnchorReplayLimitsTest._readAll(f, doc);
     }
 
     /*

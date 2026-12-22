@@ -3,11 +3,12 @@ package tools.jackson.dataformat.yaml.constraints;
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.core.JsonParser;
+import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.exc.StreamConstraintsException;
 import tools.jackson.dataformat.yaml.ModuleTestBase;
 import tools.jackson.dataformat.yaml.YAMLAnchorReplayingFactory;
 import tools.jackson.dataformat.yaml.YAMLAnchorReplayingParser;
-import tools.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.dataformat.yaml.YAMLFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -19,12 +20,21 @@ import static org.junit.jupiter.api.Assertions.fail;
 public class AnchorReplayLimitsTest
     extends ModuleTestBase
 {
-    private final YAMLMapper MAPPER = mapperBuilder(new YAMLAnchorReplayingFactory()).build();
+    private final YAMLFactory FACTORY = new YAMLAnchorReplayingFactory();
 
-    private void _readAll(String doc) throws Exception {
-        try (JsonParser p = MAPPER.createParser(doc)) {
-            while (p.nextToken() != null) { }
+    private int _readAll(String doc) throws Exception {
+        return _readAll(FACTORY, doc);
+    }
+
+    // Reads the whole document, returns number of tokens
+    static int _readAll(YAMLFactory f, String doc) throws Exception {
+        int count = 0;
+        try (JsonParser p = f.createParser(ObjectReadContext.empty(), doc)) {
+            while (p.nextToken() != null) {
+                ++count;
+            }
         }
+        return count;
     }
 
     @Test
@@ -110,14 +120,8 @@ public class AnchorReplayLimitsTest
             sb.append("*a");
         }
         sb.append("]\n");
-        int count = 0;
-        try (JsonParser p = MAPPER.createParser(sb.toString())) {
-            while (p.nextToken() != null) {
-                ++count;
-            }
-        }
         // root Object, 2 names, anchored scalar, Array of aliased scalars
-        assertEquals(ALIASES + 7, count);
+        assertEquals(ALIASES + 7, _readAll(sb.toString()));
     }
 
     // Document with given number of properties, each with an anchored scalar value

@@ -124,26 +124,10 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      */
     private int replayedEvents = 0;
 
-    /**
-     * Limit in effect for this parser; {@link #MAX_EVENTS} unless configured otherwise.
-     *
-     * @since 3.1.11
-     */
+    // Limits in effect for this parser (since 3.1.11): `MAX_EVENTS`,
+    // `MAX_REFS` and `MAX_REPLAYED_EVENTS` unless configured otherwise
     private final int _maxEvents;
-
-    /**
-     * Limit in effect for this parser; {@link #MAX_REFS} unless configured otherwise.
-     *
-     * @since 3.1.11
-     */
     private final int _maxRefs;
-
-    /**
-     * Limit in effect for this parser; {@link #MAX_REPLAYED_EVENTS} unless configured
-     * otherwise.
-     *
-     * @since 3.1.11
-     */
     private final int _maxReplayedEvents;
 
     /**
