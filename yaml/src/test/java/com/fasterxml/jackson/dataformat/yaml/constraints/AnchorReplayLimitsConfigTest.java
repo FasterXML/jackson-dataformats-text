@@ -1,6 +1,7 @@
 package com.fasterxml.jackson.dataformat.yaml.constraints;
 
 import java.io.*;
+import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
 
@@ -180,27 +181,32 @@ public class AnchorReplayLimitsConfigTest
      */
 
     @Test
-    public void testNegativeLimitsRejected() throws Exception
+    public void testInvalidLimitsRejected() throws Exception
     {
         YAMLAnchorReplayingFactoryBuilder b = YAMLAnchorReplayingFactory.builder();
+        // no anchor could be used with 0 for these two, so not allowed
         try {
-            b.maxEvents(-1);
+            b.maxEvents(0);
             fail("Should not pass");
         } catch (IllegalArgumentException e) {
-            verifyException(e, "Cannot set `maxEvents` to a negative value (-1)");
+            verifyException(e, "Cannot set `maxEvents` to 0: must be at least 1");
         }
         try {
-            b.maxRefs(-1);
+            b.maxRefs(0);
             fail("Should not pass");
         } catch (IllegalArgumentException e) {
-            verifyException(e, "Cannot set `maxRefs` to a negative value (-1)");
+            verifyException(e, "Cannot set `maxRefs` to 0: must be at least 1");
         }
         try {
             b.maxReplayedEvents(-1);
             fail("Should not pass");
         } catch (IllegalArgumentException e) {
-            verifyException(e, "Cannot set `maxReplayedEvents` to a negative value (-1)");
+            verifyException(e, "Cannot set `maxReplayedEvents` to -1: must be at least 0");
         }
+        // and settings are left as they were
+        assertEquals(YAMLAnchorReplayingParser.MAX_EVENTS, b.maxEvents());
+        assertEquals(YAMLAnchorReplayingParser.MAX_REFS, b.maxRefs());
+        assertEquals(YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS, b.maxReplayedEvents());
     }
 
     /*
@@ -245,6 +251,49 @@ public class AnchorReplayLimitsConfigTest
         }
         assertEquals(YAMLAnchorReplayingFactory.class, ob.getClass());
         _verifyLowLimits((YAMLAnchorReplayingFactory) ob);
+    }
+
+    // Factory serialized by a version before limits were added (2.23.1) has none
+    // of them: must get defaults, not zeroes
+    @Test
+    public void testDefaultsForFactorySerializedByOlderVersion() throws Exception
+    {
+        byte[] b64;
+        try (InputStream in = getClass().getResourceAsStream(
+                "/serialized/YAMLAnchorReplayingFactory-2.23.1.b64")) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buf = new byte[4000];
+            int count;
+            while ((count = in.read(buf)) > 0) {
+                bytes.write(buf, 0, count);
+            }
+            b64 = bytes.toByteArray();
+        }
+        Object ob;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(
+                Base64.getMimeDecoder().decode(b64)))) {
+            ob = in.readObject();
+        }
+        assertEquals(YAMLAnchorReplayingFactory.class, ob.getClass());
+        YAMLAnchorReplayingFactory f = (YAMLAnchorReplayingFactory) ob;
+        YAMLAnchorReplayingFactoryBuilder b = f.rebuild();
+        assertEquals(YAMLAnchorReplayingParser.MAX_EVENTS, b.maxEvents());
+        assertEquals(YAMLAnchorReplayingParser.MAX_REFS, b.maxRefs());
+        assertEquals(YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS, b.maxReplayedEvents());
+        assertEquals(22, _readAll(f, DOC_9_REPLAYED));
+    }
+
+    // Counting must not overflow with limits near maximum
+    @Test
+    public void testVeryHighLimits() throws Exception
+    {
+        YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
+                .maxEvents(Integer.MAX_VALUE)
+                .maxRefs(Integer.MAX_VALUE)
+                .maxReplayedEvents(Integer.MAX_VALUE)
+                .build();
+        assertEquals(22, _readAll(f, DOC_9_REPLAYED));
+        assertEquals(8, _readAll(f, DOC_3_REFS));
     }
 
     // Factory with limits that `_verifyLowLimits()` checks for

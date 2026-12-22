@@ -68,12 +68,12 @@ public class YAMLAnchorReplayingFactoryBuilder extends YAMLFactoryBuilder
      * scalar values and property names, plus start and end of each Object and Array).
      * Default is {@link YAMLAnchorReplayingParser#MAX_EVENTS}.
      *
-     * @param max Maximum number of events to allow; must not be negative
+     * @param max Maximum number of events to allow; must be positive
      *
      * @return This builder instance, to allow chaining
      */
     public YAMLAnchorReplayingFactoryBuilder maxEvents(int max) {
-        _maxEvents = _verifyLimit("maxEvents", max);
+        _maxEvents = _verifyLimit("maxEvents", max, 1);
         return this;
     }
 
@@ -81,12 +81,12 @@ public class YAMLAnchorReplayingFactoryBuilder extends YAMLFactoryBuilder
      * Method for changing the maximum number of anchors to remember, within one
      * document. Default is {@link YAMLAnchorReplayingParser#MAX_REFS}.
      *
-     * @param max Maximum number of anchors to allow; must not be negative
+     * @param max Maximum number of anchors to allow; must be positive
      *
      * @return This builder instance, to allow chaining
      */
     public YAMLAnchorReplayingFactoryBuilder maxRefs(int max) {
-        _maxRefs = _verifyLimit("maxRefs", max);
+        _maxRefs = _verifyLimit("maxRefs", max, 1);
         return this;
     }
 
@@ -99,17 +99,19 @@ public class YAMLAnchorReplayingFactoryBuilder extends YAMLFactoryBuilder
      * Default is {@link YAMLAnchorReplayingParser#MAX_REPLAYED_EVENTS}.
      *
      * @param max Maximum number of events to allow; must not be negative
+     *    (0 means that only aliases to scalar values are allowed)
      *
      * @return This builder instance, to allow chaining
      */
     public YAMLAnchorReplayingFactoryBuilder maxReplayedEvents(int max) {
-        _maxReplayedEvents = _verifyLimit("maxReplayedEvents", max);
+        _maxReplayedEvents = _verifyLimit("maxReplayedEvents", max, 0);
         return this;
     }
 
-    private static int _verifyLimit(String name, int max) {
-        if (max < 0) {
-            throw new IllegalArgumentException("Cannot set `"+name+"` to a negative value ("+max+")");
+    private static int _verifyLimit(String name, int max, int minAllowed) {
+        if (max < minAllowed) {
+            throw new IllegalArgumentException("Cannot set `"+name+"` to "+max
+                    +": must be at least "+minAllowed);
         }
         return max;
     }

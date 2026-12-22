@@ -58,8 +58,12 @@ public class YAMLAnchorReplayingFactory extends YAMLFactory {
 
     public YAMLAnchorReplayingFactory(YAMLFactory src, ObjectCodec oc) {
         super(src, oc);
-        // limits only exist for this factory type: defaults when copying from plain one
+        // limits only exist for this factory type: defaults when copying from plain one.
+        // Same for instance that was JDK serialized by version before 2.24 (see
+        // `readResolve()`): limits were not included so are left as 0, which is not
+        // a valid setting for `_maxEvents`.
         final YAMLAnchorReplayingFactory arf = (src instanceof YAMLAnchorReplayingFactory)
+                    && (((YAMLAnchorReplayingFactory) src)._maxEvents > 0)
                 ? (YAMLAnchorReplayingFactory) src : null;
         _maxEvents = (arf == null) ? YAMLAnchorReplayingParser.MAX_EVENTS : arf._maxEvents;
         _maxRefs = (arf == null) ? YAMLAnchorReplayingParser.MAX_REFS : arf._maxRefs;

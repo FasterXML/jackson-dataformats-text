@@ -122,7 +122,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      *
      * @since 2.21.11
      */
-    private int replayedEvents = 0;
+    private long replayedEvents = 0;
 
     /**
      * Set while fetching the value node of a merge key: that {@link MappingStartEvent}
@@ -190,9 +190,10 @@ public class YAMLAnchorReplayingParser extends YAMLParser
         referencedObjects.put(context.anchor, context.events);
         if (!tokenStack.isEmpty()) {
             List<Event> events = tokenStack.peek().events;
-            if (events.size() + context.events.size() > _maxEvents) {
+            final long total = (long) events.size() + context.events.size();
+            if (total > _maxEvents) {
                 throw constraintsException("too many events to replay",
-                        events.size() + context.events.size(), _maxEvents, "maxEvents");
+                        total, _maxEvents, "maxEvents");
             }
             events.addAll(context.events);
         }
@@ -266,9 +267,10 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                         throw constraintsException("too many events replayed for aliases",
                                 replayedEvents, _maxReplayedEvents, "maxReplayedEvents");
                     }
-                    if (refEvents.size() + events.size() > _maxEvents) {
+                    final long toReplay = (long) refEvents.size() + events.size();
+                    if (toReplay > _maxEvents) {
                         throw constraintsException("too many events to replay",
-                                refEvents.size() + events.size(), _maxEvents, "maxEvents");
+                                toReplay, _maxEvents, "maxEvents");
                     }
                     refEvents.addAll(events);
                     // 2.21.6: [dataformats-text#707] must NOT return the first replayed
@@ -344,7 +346,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      * {@link YAMLAnchorReplayingFactoryBuilder} method the limit can be changed with.
      */
     private StreamConstraintsException constraintsException(String problem,
-            int count, int maxAllowed, String settingName)
+            long count, int maxAllowed, String settingName)
     {
         return new StreamConstraintsException(String.format(
                 "%s: %d exceeds the maximum allowed (%d, see `%s.%s()`)",
