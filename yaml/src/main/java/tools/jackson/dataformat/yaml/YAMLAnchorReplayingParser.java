@@ -67,6 +67,21 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     public static final int MAX_REFS = 9999;
 
     /**
+     * the maximum total number of events to add by replaying aliases, within a single
+     * document: {@link #MAX_EVENTS} only limits what a single alias replays, so without
+     * this a small document could replay a large anchor any number of times
+     * ("billion laughs" expansion).
+     * Only the expansion counts, that is, events replayed beyond the one that the alias
+     * itself stands for: an alias to a scalar adds nothing.
+     * Counted separately for each document of a multi-document stream: anchors do not
+     * carry over from one document to the next either, so every document has to
+     * define the anchors it replays.
+     *
+     * @since 2.21.11 / 3.1.11
+     */
+    public static final int MAX_REPLAYED_EVENTS = 1_000_000;
+
+    /**
      * Remembers when a merge has been started in order to skip the corresponding
      * sequence end which needs to be excluded
      */
@@ -91,6 +106,14 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      * keeps track of the global depth of nested collections
      */
     private int globalDepth = 0;
+
+    /**
+     * total number of events added by replaying aliases so far, in the current document
+     * (see {@link #MAX_REPLAYED_EVENTS})
+     *
+     * @since 2.21.11 / 3.1.11
+     */
+    private int replayedEvents = 0;
 
     /**
      * @deprecated Since 3.3 use
@@ -208,12 +231,24 @@ public class YAMLAnchorReplayingParser extends YAMLParser
             //   of the documents that follow
             if (event instanceof DocumentStartEvent) {
                 referencedObjects.clear();
+                // ... and so is the budget for replaying them. Relies on anchors being
+                // cleared too: if they outlived their document, later documents could
+                // keep replaying a big anchor at a few bytes per alias, each with
+                // a fresh budget.
+                replayedEvents = 0;
                 return event;
             }
 
             if (event instanceof AliasEvent alias) {
                 List<Event> events = referencedObjects.get(alias.getAlias().getValue());
                 if (events != null) {
+                    // only count the expansion: alias itself is replaced by the first
+                    // event, so alias to a scalar (single event) is not charged for
+                    replayedEvents += events.size() - 1;
+                    if (replayedEvents > MAX_REPLAYED_EVENTS) {
+                        throw constraintsException("too many events replayed for aliases",
+                                replayedEvents, MAX_REPLAYED_EVENTS, "MAX_REPLAYED_EVENTS");
+                    }
                     if (refEvents.size() + events.size() > MAX_EVENTS) {
                         throw constraintsException("too many events to replay",
                                 refEvents.size() + events.size(), MAX_EVENTS, "MAX_EVENTS");
