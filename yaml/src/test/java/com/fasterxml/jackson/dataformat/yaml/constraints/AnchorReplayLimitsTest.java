@@ -70,4 +70,62 @@ public class AnchorReplayLimitsTest
                     e.getMessage());
         }
     }
+
+    @Test
+    public void testTooManyReplayedEvents() throws Exception
+    {
+        // "Billion laughs": one anchored sequence just under MAX_EVENTS, then enough
+        // aliases to it that the total replayed exceeds MAX_REPLAYED_EVENTS
+        final int ITEMS = YAMLAnchorReplayingParser.MAX_EVENTS - 10;
+        // replayed per alias: sequence start and end, plus items
+        final int PER_ALIAS = ITEMS + 2;
+        final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS / PER_ALIAS + 1;
+        try {
+            _readAll(_anchorAndAliases(ITEMS, ALIASES));
+            fail("Should not pass");
+        } catch (StreamConstraintsException e) {
+            assertEquals("too many events replayed for aliases: "+(ALIASES * PER_ALIAS)
+                    +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS
+                    +", from `YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS`)",
+                    e.getMessage());
+        }
+    }
+
+    // Limit is per document: a stream of documents, each within the limit, must pass
+    // even if they replay more than MAX_REPLAYED_EVENTS in total
+    @Test
+    public void testReplayedEventsCountedPerDocument() throws Exception
+    {
+        final int ITEMS = YAMLAnchorReplayingParser.MAX_EVENTS - 10;
+        final int PER_ALIAS = ITEMS + 2;
+        // half of the limit for each document
+        final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS / PER_ALIAS / 2;
+        final String doc = "---\n" + _anchorAndAliases(ITEMS, ALIASES);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 5; ++i) {
+            sb.append(doc);
+        }
+        _readAll(sb.toString());
+    }
+
+    // Document with one anchored sequence of given size, and given number of aliases to it
+    private String _anchorAndAliases(int items, int aliases)
+    {
+        StringBuilder sb = new StringBuilder("a: &a [");
+        for (int i = 0; i < items; ++i) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append('x');
+        }
+        sb.append("]\nb: [");
+        for (int i = 0; i < aliases; ++i) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append("*a");
+        }
+        sb.append("]\n");
+        return sb.toString();
+    }
 }
