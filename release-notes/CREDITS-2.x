@@ -331,3 +331,15 @@ Michał Majchrowicz (@sectroyer)
 * Reported #707: (yaml) `StackOverflowError` when reading deeply nested merge keys
   (`<<`) with `YAMLAnchorReplayingFactory` (GHSA-255r-36wv-4qpr)
  (2.21.6)
+
+Krishnamoorthy Thirunavukkarasu (@gtkrish85)
+
+* Reported #833: (yaml) Limit total number of events `YAMLAnchorReplayingParser`
+  replays for aliases (GHSA-69r6-pqjf-63xx)
+ (2.21.11)
+
+Itecz Solution (@Support-itecz)
+
+* Contributed fix for #833: (yaml) Limit total number of events
+  `YAMLAnchorReplayingParser` replays for aliases (GHSA-69r6-pqjf-63xx)
+ (2.21.11)
