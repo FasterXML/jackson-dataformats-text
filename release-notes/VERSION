@@ -25,6 +25,9 @@ implementations)
   for aliases (GHSA-69r6-pqjf-63xx)
  (reported by @gtkrish85)
  (fix by @Support-itecz)
+#834: (yaml) Allow configuring limits of `YAMLAnchorReplayingParser`
+  (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via
+  `YAMLAnchorReplayingFactory.builder()`
 
 3.3.1 (13-Dec-2026)
 
@@ -276,6 +279,9 @@ No changes since 3.2.1
   for aliases (GHSA-69r6-pqjf-63xx)
  (reported by @gtkrish85)
  (fix by @Support-itecz)
+#834: (yaml) Allow configuring limits of `YAMLAnchorReplayingParser`
+  (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via
+  `YAMLAnchorReplayingFactory.builder()`
 
 3.1.10 (13-Dec-2026)
 
