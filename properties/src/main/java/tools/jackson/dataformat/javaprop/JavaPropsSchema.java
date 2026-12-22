@@ -365,7 +365,15 @@ public class JavaPropsSchema
     /**
      * Mutant factory for constructing schema instance where specified
      * prefix is prepended before logical path when generator writes output
-     * and removed by parser before binding back as properties.
+     * and removed by parser before binding back as properties: entries
+     * with key that does not start with the prefix are skipped by parser.
+     *<p>
+     * Path separator (see {@link #pathSeparator()}) is added between prefix
+     * and the logical path. If schema has no path separator
+     * (see {@link #withoutPathSeparator()}), prefix is used as-is, so it
+     * should include a delimiter of its own (like {@code "app."}): otherwise
+     * parser also matches unrelated keys that merely start with same
+     * characters (prefix {@code "p"} would match key {@code "port"}).
      */
     public JavaPropsSchema withPrefix(String v) {
         if (_equals(v, _prefix)) {
