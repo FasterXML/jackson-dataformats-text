@@ -18,6 +18,10 @@ Active Maintainers:
 
 #829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
   of earlier documents
+#833: (yaml) Limit total number of events `YAMLAnchorReplayingParser` replays
+  for aliases (GHSA-69r6-pqjf-63xx)
+ (reported by @gtkrish85)
+ (fix by @Support-itecz)
 
 2.23.1 (12-Dec-2026)
 
