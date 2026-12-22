@@ -32,17 +32,13 @@ public class AnchorReplayLimitsTest
     {
         // Each anchored scalar is remembered as a reference
         final int COUNT = YAMLAnchorReplayingParser.MAX_REFS + 1;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < COUNT; ++i) {
-            sb.append("k").append(i).append(": &a").append(i).append(" 1\n");
-        }
         try {
-            _readAll(sb.toString());
+            _readAll(_anchoredScalars(COUNT));
             fail("Should not pass");
         } catch (StreamConstraintsException e) {
             assertEquals("too many references in the document: "+COUNT
                     +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_REFS
-                    +", from `YAMLAnchorReplayingParser.MAX_REFS`)",
+                    +", see `YAMLAnchorReplayingFactoryBuilder.maxRefs()`)",
                     e.getMessage());
         }
     }
@@ -52,22 +48,14 @@ public class AnchorReplayLimitsTest
     {
         // One anchored sequence long enough that its recorded events exceed the limit
         final int COUNT = YAMLAnchorReplayingParser.MAX_EVENTS + 10;
-        StringBuilder sb = new StringBuilder("big: &big [");
-        for (int i = 0; i < COUNT; ++i) {
-            if (i > 0) {
-                sb.append(',');
-            }
-            sb.append(i);
-        }
-        sb.append("]\n");
         try {
-            _readAll(sb.toString());
+            _readAll(_anchorAndAliases(COUNT, 0));
             fail("Should not pass");
         } catch (StreamConstraintsException e) {
             assertEquals("too many events to replay: "
                     +(YAMLAnchorReplayingParser.MAX_EVENTS + 1)
                     +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_EVENTS
-                    +", from `YAMLAnchorReplayingParser.MAX_EVENTS`)",
+                    +", see `YAMLAnchorReplayingFactoryBuilder.maxEvents()`)",
                     e.getMessage());
         }
     }
@@ -87,7 +75,7 @@ public class AnchorReplayLimitsTest
         } catch (StreamConstraintsException e) {
             assertEquals("too many events replayed for aliases: "+(ALIASES * PER_ALIAS)
                     +" exceeds the maximum allowed ("+YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS
-                    +", from `YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS`)",
+                    +", see `YAMLAnchorReplayingFactoryBuilder.maxReplayedEvents()`)",
                     e.getMessage());
         }
     }
@@ -132,8 +120,18 @@ public class AnchorReplayLimitsTest
         assertEquals(ALIASES + 7, count);
     }
 
+    // Document with given number of properties, each with an anchored scalar value
+    static String _anchoredScalars(int count)
+    {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < count; ++i) {
+            sb.append("k").append(i).append(": &a").append(i).append(" 1\n");
+        }
+        return sb.toString();
+    }
+
     // Document with one anchored sequence of given size, and given number of aliases to it
-    private String _anchorAndAliases(int items, int aliases)
+    static String _anchorAndAliases(int items, int aliases)
     {
         StringBuilder sb = new StringBuilder("a: &a [");
         for (int i = 0; i < items; ++i) {
