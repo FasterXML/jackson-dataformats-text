@@ -77,8 +77,8 @@ public class AnchorReplayLimitsTest
         // "Billion laughs": one anchored sequence just under MAX_EVENTS, then enough
         // aliases to it that the total replayed exceeds MAX_REPLAYED_EVENTS
         final int ITEMS = YAMLAnchorReplayingParser.MAX_EVENTS - 10;
-        // replayed per alias: sequence start and end, plus items
-        final int PER_ALIAS = ITEMS + 2;
+        // added per alias: sequence start and end, plus items; minus one for alias itself
+        final int PER_ALIAS = ITEMS + 1;
         final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS / PER_ALIAS + 1;
         try {
             _readAll(_anchorAndAliases(ITEMS, ALIASES));
@@ -97,7 +97,7 @@ public class AnchorReplayLimitsTest
     public void testReplayedEventsCountedPerDocument() throws Exception
     {
         final int ITEMS = YAMLAnchorReplayingParser.MAX_EVENTS - 10;
-        final int PER_ALIAS = ITEMS + 2;
+        final int PER_ALIAS = ITEMS + 1;
         // half of the limit for each document
         final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS / PER_ALIAS / 2;
         final String doc = "---\n" + _anchorAndAliases(ITEMS, ALIASES);
@@ -106,6 +106,29 @@ public class AnchorReplayLimitsTest
             sb.append(doc);
         }
         _readAll(sb.toString());
+    }
+
+    // Aliases to scalars do not expand anything, so any number of them is fine
+    @Test
+    public void testScalarAliasesNotCounted() throws Exception
+    {
+        final int ALIASES = YAMLAnchorReplayingParser.MAX_REPLAYED_EVENTS + 10;
+        StringBuilder sb = new StringBuilder("a: &a x\nb: [");
+        for (int i = 0; i < ALIASES; ++i) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append("*a");
+        }
+        sb.append("]\n");
+        int count = 0;
+        try (JsonParser p = F.createParser(sb.toString())) {
+            while (p.nextToken() != null) {
+                ++count;
+            }
+        }
+        // root Object, 2 names, anchored scalar, Array of aliased scalars
+        assertEquals(ALIASES + 7, count);
     }
 
     // Document with one anchored sequence of given size, and given number of aliases to it

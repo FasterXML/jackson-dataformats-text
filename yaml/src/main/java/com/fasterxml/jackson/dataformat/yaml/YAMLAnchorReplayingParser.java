@@ -67,10 +67,12 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     public static final int MAX_REFS = 9999;
 
     /**
-     * the maximum total number of events to replay for aliases, within a single document:
-     * {@link #MAX_EVENTS} only limits what a single alias replays, so without this
-     * a small document could replay a large anchor any number of times
+     * the maximum total number of events to add by replaying aliases, within a single
+     * document: {@link #MAX_EVENTS} only limits what a single alias replays, so without
+     * this a small document could replay a large anchor any number of times
      * ("billion laughs" expansion).
+     * Only the expansion counts, that is, events replayed beyond the one that the alias
+     * itself stands for: an alias to a scalar adds nothing.
      * Counted separately for each document of a multi-document stream: anchors do not
      * carry over from one document to the next either, so every document has to
      * define the anchors it replays.
@@ -106,7 +108,8 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     private int globalDepth = 0;
 
     /**
-     * total number of events replayed for aliases so far, in the current document
+     * total number of events added by replaying aliases so far, in the current document
+     * (see {@link #MAX_REPLAYED_EVENTS})
      *
      * @since 2.21.11
      */
@@ -201,7 +204,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                 AliasEvent alias = (AliasEvent) event;
                 List<Event> events = referencedObjects.get(alias.getAnchor());
                 if (events != null) {
-                    replayedEvents += events.size();
+                    // only count the expansion: alias itself is replaced by the first
+                    // event, so alias to a scalar (single event) is not charged for
+                    replayedEvents += events.size() - 1;
                     if (replayedEvents > MAX_REPLAYED_EVENTS) {
                         throw constraintsException("too many events replayed for aliases",
                                 replayedEvents, MAX_REPLAYED_EVENTS, "MAX_REPLAYED_EVENTS");
