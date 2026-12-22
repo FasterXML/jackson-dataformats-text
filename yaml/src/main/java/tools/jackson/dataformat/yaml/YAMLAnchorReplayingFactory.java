@@ -16,7 +16,9 @@ import tools.jackson.core.io.IOContext;
  * @since 2.19
  */
 public class YAMLAnchorReplayingFactory extends YAMLFactory {
-    private static final long serialVersionUID = 1L;
+    // 3.1.11: changed from 1L since limit settings were added: content serialized
+    //   by earlier versions would otherwise be read with all limits as 0
+    private static final long serialVersionUID = 2L;
 
     /**
      * Maximum number of events that {@link YAMLAnchorReplayingParser} replays
