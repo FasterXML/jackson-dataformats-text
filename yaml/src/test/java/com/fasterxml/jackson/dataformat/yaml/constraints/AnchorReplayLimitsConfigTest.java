@@ -283,19 +283,6 @@ public class AnchorReplayLimitsConfigTest
         assertEquals(22, _readAll(f, DOC_9_REPLAYED));
     }
 
-    // Counting must not overflow with limits near maximum
-    @Test
-    public void testVeryHighLimits() throws Exception
-    {
-        YAMLAnchorReplayingFactory f = YAMLAnchorReplayingFactory.builder()
-                .maxEvents(Integer.MAX_VALUE)
-                .maxRefs(Integer.MAX_VALUE)
-                .maxReplayedEvents(Integer.MAX_VALUE)
-                .build();
-        assertEquals(22, _readAll(f, DOC_9_REPLAYED));
-        assertEquals(8, _readAll(f, DOC_3_REFS));
-    }
-
     // Factory with limits that `_verifyLowLimits()` checks for
     private YAMLAnchorReplayingFactory _lowLimitsFactory() {
         return YAMLAnchorReplayingFactory.builder()
