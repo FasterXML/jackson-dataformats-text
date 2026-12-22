@@ -145,6 +145,28 @@ public class YAMLParserNumberTest extends ModuleTestBase
         }
     }
 
+    // [dataformats-text#825]: non-finite state must not leak into next token
+    @Test
+    public void testNonFiniteStateDoesNotLeakToNextToken() throws Exception {
+        _verifyIntAfterNonFinite("[.inf, 1]", Double.POSITIVE_INFINITY);
+        _verifyIntAfterNonFinite("[-.inf, 1]", Double.NEGATIVE_INFINITY);
+        _verifyIntAfterNonFinite("[.nan, 1]", Double.NaN);
+    }
+
+    private void _verifyIntAfterNonFinite(String yaml, double expectedFirst)
+            throws Exception {
+        try (JsonParser p = MAPPER.createParser(yaml)) {
+            assertToken(JsonToken.START_ARRAY, p.nextToken());
+            assertToken(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
+            assertTrue(p.isNaN());
+            assertEquals(expectedFirst, p.getDoubleValue());
+            assertToken(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+            assertFalse(p.isNaN());
+            assertEquals(BigInteger.ONE, p.getBigIntegerValue());
+            assertToken(JsonToken.END_ARRAY, p.nextToken());
+        }
+    }
+
     /*
     /**********************************************************************
     /* Deferred numeric accessor, booleans, binary

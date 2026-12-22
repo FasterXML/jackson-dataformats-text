@@ -19,6 +19,10 @@ implementations)
 #816: (yaml) `YAMLFactory` takes an extra `BufferRecycler` from the pool
   per parser and never gives it back
  (reported, fix contributed by @franz1981)
+#825: (yaml) `YAMLParser` retains non-finite number state across tokens,
+  causing `getBigIntegerValue()` to fail on valid integers
+ (reported by @nchawla12)
+ (fix by @Sanbin-yu)
 
 3.2.4 (18-Oct-2026)
 
