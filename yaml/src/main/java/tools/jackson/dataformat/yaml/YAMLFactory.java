@@ -23,7 +23,9 @@ public class YAMLFactory
     extends TextualTSFactory
     implements java.io.Serializable
 {
-    private static final long serialVersionUID = 1L;
+    // 3.3.2: changed from 1L since `_loadSettings` became transient ([dataformats-text#836]):
+    //   earlier versions would otherwise read content as if no YAML schema was configured
+    private static final long serialVersionUID = 2L;
 
     /**
      * Name used to identify YAML format.
@@ -67,11 +69,25 @@ public class YAMLFactory
     protected final StringQuotingChecker _quotingChecker;
 
     /**
-     * Configuration for underlying parser to follow, if specified;
-     * left as {@code null} for backwards compatibility (which means
-     * whatever default settings {@code snakeyaml-engine} deems best).
+     * Configuration for underlying parser to follow: either explicitly specified
+     * {@link #_explicitLoadSettings}, or, if none, {@code snakeyaml-engine}
+     * defaults with {@link #_schema} (if any) applied.
+     *<p>
+     * Transient (since 3.3.2) as {@code LoadSettings} is not
+     * {@link java.io.Serializable}: re-derived when factory is deserialized.
      */
-    protected final LoadSettings _loadSettings;    
+    protected final transient LoadSettings _loadSettings;
+
+    /**
+     * Configuration for underlying parser to follow, if explicitly specified
+     * (via {@link YAMLFactoryBuilder#loadSettings(LoadSettings)}); {@code null} if not.
+     *<p>
+     * NOTE: {@code LoadSettings} is not {@link java.io.Serializable} so a factory
+     * with explicitly specified settings cannot be JDK serialized.
+     *
+     * @since 3.3.2
+     */
+    protected final LoadSettings _explicitLoadSettings;
 
     /**
      * Configuration for underlying generator to follow, if specified;
@@ -112,7 +128,8 @@ public class YAMLFactory
         _version = null;
         _schema  = null;
         _quotingChecker = StringQuotingChecker.Default.instance();
-        _loadSettings = null;
+        _explicitLoadSettings = null;
+        _loadSettings = _deriveLoadSettings(null, null);
         _dumpSettings = null;
     }
 
@@ -122,7 +139,10 @@ public class YAMLFactory
         _version = src._version;
         _schema  = src._schema;
         _quotingChecker = src._quotingChecker;
-        _loadSettings = src._loadSettings;
+        _explicitLoadSettings = src._explicitLoadSettings;
+        // [dataformats-text#836]: not copied, since `src._loadSettings` is null
+        // when called via `readResolve()`
+        _loadSettings = _deriveLoadSettings(_explicitLoadSettings, _schema);
         _dumpSettings = src._dumpSettings;
     }
 
@@ -138,26 +158,32 @@ public class YAMLFactory
         _schema  = b.yamlSchema();
         _quotingChecker = b.stringQuotingChecker();
 
-        if (b.loadSettings() == null) {
-            LoadSettingsBuilder builder = LoadSettings.builder();
-            if (_schema != null) {
-                Schema s = switch (_schema) {
-                    case FAILSAFE -> new FailsafeSchema();
-                    case JSON -> new JsonSchema();
-                    case CORE -> new CoreSchema();
-                    default -> null;
-                };
-                if (s != null) {
-                    builder.setSchema(s);
-                }
-            }
-            _loadSettings = builder.build();
-        }
-        else {
-            _loadSettings = b.loadSettings();
-        }
-
+        _explicitLoadSettings = b.loadSettings();
+        _loadSettings = _deriveLoadSettings(_explicitLoadSettings, _schema);
         _dumpSettings = b.dumpSettings();
+    }
+
+    /**
+     * Helper method for deriving value of {@link #_loadSettings}.
+     *
+     * @since 3.3.2
+     */
+    private static LoadSettings _deriveLoadSettings(LoadSettings explicit, YAMLSchema schema)
+    {
+        if (explicit != null) {
+            return explicit;
+        }
+        // Built here, once per factory, so that parsers need not build their own
+        LoadSettingsBuilder b = LoadSettings.builder();
+        if (schema != null) {
+            Schema s = switch (schema) {
+                case FAILSAFE -> new FailsafeSchema();
+                case JSON -> new JsonSchema();
+                case CORE -> new CoreSchema();
+            };
+            b.setSchema(s);
+        }
+        return b.build();
     }
 
     @Override
