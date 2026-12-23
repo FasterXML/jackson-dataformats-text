@@ -71,9 +71,12 @@ public class JDKSerializabilityTest extends ModuleTestBase
     @Test
     public void testFactoryWithExplicitLoadSettings836() throws Exception
     {
+        LoadSettings settings = LoadSettings.builder().setLabel("custom").build();
         YAMLFactory f = YAMLFactory.builder()
-                .loadSettings(LoadSettings.builder().build())
+                .loadSettings(settings)
                 .build();
+        // explicit settings must be retained by `rebuild()`
+        assertSame(settings, f.rebuild().loadSettings());
         assertThrows(NotSerializableException.class, () -> jdkRoundTrip(f));
     }
 
