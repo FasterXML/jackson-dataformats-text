@@ -3,6 +3,8 @@ package tools.jackson.dataformat.javaprop.ser;
 import java.io.ByteArrayOutputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Map;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,21 @@ public class NumberGenerationTest extends ModuleTestBase
         public Numbers(int i, long l, double d, float f, short s) {
             this.i = i; this.l = l; this.d = d; this.f = f; this.s = s;
         }
+    }
+
+    // Custom `Number` whose text is passed through `writeNumber(String)` by
+    // `NumberSerializer`'s fallback for types it does not know
+    @SuppressWarnings("serial")
+    static class RawNumber extends Number {
+        private final String _text;
+
+        public RawNumber(String text) { _text = text; }
+
+        @Override public String toString() { return _text; }
+        @Override public int intValue() { return 0; }
+        @Override public long longValue() { return 0L; }
+        @Override public float floatValue() { return 0.0f; }
+        @Override public double doubleValue() { return 0.0; }
     }
 
     private final JavaPropsMapper DEFAULT_MAPPER = newPropertiesMapper();
@@ -168,6 +185,46 @@ public class NumberGenerationTest extends ModuleTestBase
             g.writeEndObject();
         }
         return useStream ? new String(bytes.toByteArray(), StandardCharsets.UTF_8) : sw.toString();
+    }
+
+    /*
+    /**********************************************************************
+    /* Number text provided by caller
+    /**********************************************************************
+     */
+
+    // Valid number text has nothing to escape, so output stays as-is
+    @Test
+    public void testEncodedNumbers() throws Exception {
+        for (String num : new String[] { "0", "-17", "1e10", "3.14", "NaN" }) {
+            String exp = "v=" + num + "\n";
+            assertEquals(exp, _write(DEFAULT_MAPPER, g -> g.writeNumber(num), false));
+            assertEquals(exp, _write(DEFAULT_MAPPER, g -> g.writeNumber(num), true));
+            assertEquals(num, _writeProps(DEFAULT_MAPPER, g -> g.writeNumber(num)));
+        }
+    }
+
+    // Number text comes from the caller, so a line feed in it must be escaped
+    // and not start further entries
+    @Test
+    public void testEncodedNumberWithLinefeed() throws Exception {
+        final String num = "0\nadmin=true";
+        final String exp = "v=0\\nadmin=true\n";
+        assertEquals(exp, _write(DEFAULT_MAPPER, g -> g.writeNumber(num), false));
+        assertEquals(exp, _write(DEFAULT_MAPPER, g -> g.writeNumber(num), true));
+        assertEquals(num, _writeProps(DEFAULT_MAPPER, g -> g.writeNumber(num)));
+
+        assertEquals(Collections.singletonMap("v", num),
+                DEFAULT_MAPPER.readValue(exp, Map.class));
+    }
+
+    @Test
+    public void testCustomNumberCannotAddEntries() throws Exception {
+        Map<String, Object> input = Collections.singletonMap("value",
+                new RawNumber("0\nadmin=true"));
+        String doc = DEFAULT_MAPPER.writeValueAsString(input);
+        assertEquals("value=0\\nadmin=true\n", doc);
+        assertEquals(input.toString(), DEFAULT_MAPPER.readValue(doc, Map.class).toString());
     }
 
     /*

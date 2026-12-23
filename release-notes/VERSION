@@ -27,18 +27,37 @@ implementations)
   property names, so output written with `pathSeparatorEscapeChar` does not
   read back
  (reported, fix by @Support-itecz)
+#813: (properties) `JavaPropsSchema` prefix ignored on reading unless schema
+  has both path separator and index marker
+ (fix by @Support-itecz)
 #820: (csv) `CsvParser` does not close itself (or release its `BufferRecycler`)
   at end-of-input
  (fix by @cowtowncoder)
 #823: (csv) `CsvParser` does not detect duplicate header columns that
   `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
  (reported, fix by @Support-itecz)
+#828: (properties, toml) `writeNumber(String)` writes text as-is, so linefeed
+  in it adds extra entries to output: `JavaPropsGenerator` now escapes text,
+  `TomlGenerator` fails on empty text and on characters that cannot be part
+  of TOML number
+ (fix by @Support-itecz)
 
 3.3.2 (not yet released)
 
 #816: (yaml) `YAMLFactory` takes an extra `BufferRecycler` from the pool
   per parser and never gives it back
  (reported, fix contributed by @franz1981)
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
+#833: (yaml) Limit total number of events `YAMLAnchorReplayingParser` replays
+  for aliases (GHSA-69r6-pqjf-63xx)
+ (reported by @gtkrish85)
+ (fix by @Support-itecz)
+#834: (yaml) Allow configuring limits of `YAMLAnchorReplayingParser`
+  (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via
+  `YAMLAnchorReplayingFactory.builder()`
+#836: (yaml) `YAMLFactory` constructed with builder is not JDK serializable
+  (since 3.2)
 
 3.3.1 (13-Dec-2026)
 
@@ -284,6 +303,15 @@ No changes since 3.2.1
 #816: (yaml) `YAMLFactory` takes an extra `BufferRecycler` from the pool
   per parser and never gives it back
  (reported, fix contributed by @franz1981)
+#829: (yaml) `YAMLAnchorReplayingParser` resolves aliases against anchors
+  of earlier documents
+#833: (yaml) Limit total number of events `YAMLAnchorReplayingParser` replays
+  for aliases (GHSA-69r6-pqjf-63xx)
+ (reported by @gtkrish85)
+ (fix by @Support-itecz)
+#834: (yaml) Allow configuring limits of `YAMLAnchorReplayingParser`
+  (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via
+  `YAMLAnchorReplayingFactory.builder()`
 
 3.1.10 (13-Dec-2026)
 
