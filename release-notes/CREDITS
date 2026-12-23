@@ -137,3 +137,11 @@ Itecz Solution (@Support-itecz)
  * Contributed fix for #833: (yaml) Limit total number of events
    `YAMLAnchorReplayingParser` replays for aliases (GHSA-69r6-pqjf-63xx)
   (3.1.11)
+
+@jefferyyuan
+ * Requested #14: (csv) Support multi-character column separators
+  (3.4.0)
+
+@havefunatcode
+ * Contributed #14: (csv) Support multi-character column separators
+  (3.4.0)

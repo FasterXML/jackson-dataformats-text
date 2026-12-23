@@ -114,7 +114,18 @@ public class CsvDecoder
      */
     protected int _maxSpecialChar;
 
+    /**
+     * First (and usually only) character of the column separator.
+     */
     protected int _separatorChar;
+
+    /**
+     * Characters of the column separator after the first one, if separator has more
+     * than one character; {@code null} for the common case of a single character.
+     *
+     * @since 3.4
+     */
+    protected char[] _separatorRest;
 
     protected int _quoteChar;
 
@@ -363,7 +374,8 @@ public class CsvDecoder
         _trimSpaces = CsvReadFeature.TRIM_SPACES.enabledIn(csvFeatures);
         _skipBlankLines = CsvReadFeature.SKIP_EMPTY_LINES.enabledIn(csvFeatures);
         _skipEmptyRows = CsvReadFeature.SKIP_EMPTY_ROWS.enabledIn(csvFeatures);
-        _inputBuffer = ctxt.allocTokenBuffer();
+        // [dataformats-text#14]: whole separator must fit in the buffer
+        _inputBuffer = ctxt.allocTokenBuffer(schema.getColumnSeparatorString().length());
         _bufferRecyclable = true; // since we allocated it
         _tokenInputRow = -1;
         _tokenInputCol = -1;
@@ -388,7 +400,9 @@ public class CsvDecoder
     }
 
     public void setSchema(CsvSchema schema) {
-        _separatorChar = schema.getColumnSeparator();
+        final String separator = schema.getColumnSeparatorString();
+        _separatorChar = separator.charAt(0);
+        _separatorRest = (separator.length() == 1) ? null : separator.substring(1).toCharArray();
         _quoteChar = schema.getQuoteChar();
         _escapeChar = schema.getEscapeChar();
         if (!_allowComments) {
@@ -565,6 +579,111 @@ public class CsvDecoder
         return false;
     }
 
+    /**
+     * Alternative to {@link #loadMore()} that retains content not yet processed, along
+     * with the last character consumed: used for looking ahead when matching a
+     * multi-character column separator. May move buffered content, and hence
+     * change {@link #_inputPtr}.
+     *
+     * @return True if at least one more character was added in the buffer; false if
+     *    there is no more input
+     */
+    private boolean _loadMoreRetaining() throws JacksonException {
+        if (_inputReader == null) { // also: buffer may not be modifiable
+            return false;
+        }
+        if (_inputEnd >= _inputBuffer.length) { // no room, need to make some
+            final int offset = _inputPtr - 1;
+            _inputEnd -= offset;
+            System.arraycopy(_inputBuffer, offset, _inputBuffer, 0, _inputEnd);
+            _inputPtr = 1;
+            _currInputProcessed += offset;
+            _currInputRowStart -= offset;
+
+            // [dataformats-text#613]: enforce max document length
+            _ioContext.streamReadConstraints().validateDocumentLength(_currInputProcessed);
+        }
+        try {
+            final int maxRead = _inputBuffer.length - _inputEnd;
+            int count = _inputReader.read(_inputBuffer, _inputEnd, maxRead);
+            if (count > 0) {
+                _inputEnd += count;
+                return true;
+            }
+            // Should never return 0, so let's fail
+            if (count == 0) {
+                throw new IOException("InputStream.read() returned 0 characters when trying to read "+maxRead+" bytes");
+            }
+        } catch (IOException e) {
+            throw _owner._wrapIOFailure(e);
+        }
+        // NOTE: do NOT close input, there may be buffered content to handle: left for loadMore()
+        return false;
+    }
+
+    /*
+    /**********************************************************************
+    /* Helper methods, column separator matching
+    /**********************************************************************
+     */
+
+    /**
+     * Method called right after consuming a character that equals {@link #_separatorChar},
+     * to see if it starts the full separator; and if so, to skip the rest of it.
+     * If not, nothing more is consumed. Either way {@link #_inputPtr} and
+     * {@link #_inputEnd} may change, as more input may be loaded.
+     */
+    private boolean _skipSeparatorRest() throws JacksonException {
+        if (_separatorRest == null) {
+            return true;
+        }
+        if (_matchSeparatorRest()) {
+            _inputPtr += _separatorRest.length;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Same as {@link #_skipSeparatorRest()} but does not consume anything.
+     */
+    private boolean _hasSeparatorRest() throws JacksonException {
+        return (_separatorRest == null) || _matchSeparatorRest();
+    }
+
+    /**
+     * Method called when the next character to consume equals {@link #_separatorChar},
+     * to see if it starts the full separator. Does not consume anything.
+     */
+    private boolean _atSeparator() throws JacksonException {
+        if (_separatorRest == null) {
+            return true;
+        }
+        ++_inputPtr;
+        final boolean match = _matchSeparatorRest();
+        --_inputPtr; // safe: preceding character always retained
+        return match;
+    }
+
+    // Variant that only matches separators of more than one character
+    private boolean _atMultiCharSeparator(char ch) throws JacksonException {
+        return (_separatorRest != null) && (ch == _separatorChar) && _atSeparator();
+    }
+
+    // NOTE: only loads more input if everything available so far matches
+    private boolean _matchSeparatorRest() throws JacksonException {
+        final char[] rest = _separatorRest;
+        for (int i = 0; i < rest.length; ++i) {
+            if ((_inputPtr + i) >= _inputEnd && !_loadMoreRetaining()) {
+                return false;
+            }
+            if (_inputBuffer[_inputPtr + i] != rest[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /*
     /**********************************************************************
     /* Actual parsing, access methods
@@ -627,7 +746,8 @@ public class CsvDecoder
                 _handleLF();
                 continue;
             }
-            if (ch == ' ' && _skipBlankLines) {
+            // [dataformats-text#14]: but leading space may start a multi-character separator
+            if (ch == ' ' && _skipBlankLines && !_atMultiCharSeparator(ch)) {
                 ++_inputPtr;
                 continue;
             }
@@ -659,8 +779,12 @@ public class CsvDecoder
                 continue;
             case ' ':
                 // skip all blanks (in both comments/blanks skip mode)
-                ++_inputPtr;
-                continue;
+                // [dataformats-text#14]: unless one starts a multi-character separator
+                if (!_atMultiCharSeparator(ch)) {
+                    ++_inputPtr;
+                    continue;
+                }
+                // fall through
             default:
                 // [dataformats-text#368]: Check if line consists only of separators
                 if (_skipEmptyRows && ch == _separatorChar) {
@@ -691,7 +815,7 @@ public class CsvDecoder
      * and need to determine if the entire row consists only of consecutive separator
      * characters (no other content) followed by a linefeed or EOF.
      *<p>
-     * Consumes separator characters one at a time. If a linefeed or EOF is reached,
+     * Consumes separators one at a time. If a linefeed or EOF is reached,
      * the row is empty and is skipped (returns {@code true}). If any other character
      * is found, the consumed separators are recorded in {@link #_pendingEmptyColumns}
      * so that {@link #nextString()} can replay them as empty values.
@@ -706,6 +830,12 @@ public class CsvDecoder
         while (true) {
             // Consume the separator character at current position
             ++_inputPtr;
+            // [dataformats-text#14]: partial match is regular content, not separator
+            if (!_skipSeparatorRest()) {
+                --_inputPtr;
+                _pendingEmptyColumns = separatorCount;
+                return false;
+            }
             ++separatorCount;
 
             // Need more input?
@@ -795,7 +925,8 @@ public class CsvDecoder
             // discard the spaces and parse as quoted. If not, restore consumed
             // spaces into the unquoted output.
             if (i <= ' ' && i > 0
-                    && i != _separatorChar && i != INT_CR && i != INT_LF) {
+                    && i != INT_CR && i != INT_LF
+                    && (i != _separatorChar || !_hasSeparatorRest())) {
                 // Lazily allocate / reuse buffer for consumed whitespace
                 char[] spaceBuf = _leadingSpaceBuf;
                 if (spaceBuf == null) {
@@ -819,8 +950,8 @@ public class CsvDecoder
                         foundQuote = true;
                         break;
                     }
-                    if (ch > ' ' || ch == _separatorChar
-                            || ch == '\r' || ch == '\n') {
+                    if (ch > ' ' || ch == '\r' || ch == '\n'
+                            || (ch == _separatorChar && _atSeparator())) {
                         break;
                     }
                     // Consume this whitespace character, tracking it for restoration
@@ -863,7 +994,7 @@ public class CsvDecoder
         if (_currInputQuoted) { // offline quoted case (longer)
             return _nextQuotedString();
         }
-        if (i == _separatorChar) {
+        if (i == _separatorChar && _skipSeparatorRest()) {
             _textBuffer.resetWithString("");
             return "";
         }
@@ -900,7 +1031,12 @@ public class CsvDecoder
             if (c <= _maxSpecialChar) {
                 if (c == _separatorChar) { // end of value, yay!
                     _inputPtr = ptr;
-                    return _textBuffer.finishAndReturn(outPtr, _trimSpaces);
+                    if (_skipSeparatorRest()) {
+                        return _textBuffer.finishAndReturn(outPtr, _trimSpaces);
+                    }
+                    // partial match: regular content, but input may have been reloaded
+                    outBuf[outPtr++] = c;
+                    return _nextUnquotedString(outBuf, outPtr);
                 }
                 if (c == '\r' || c == '\n') {
                     _pendingLF = c;
@@ -979,7 +1115,12 @@ public class CsvDecoder
                 if (c <= _maxSpecialChar) {
                     if (c == _separatorChar) { // end of value, yay!
                         _inputPtr = ptr;
-                        break main_loop;
+                        if (_skipSeparatorRest()) {
+                            break main_loop;
+                        }
+                        // partial match: regular content, but input may have been reloaded
+                        outBuf[outPtr++] = (char) c;
+                        continue main_loop;
                     }
                     if (c == '\r' || c == '\n') { // end of line is end of value as well
                         _inputPtr = ptr;
@@ -1090,7 +1231,7 @@ public class CsvDecoder
         // (note: space outside quotes never included, but must be skipped)
         while (_inputPtr < _inputEnd || loadMore()) { // end-of-input is fine
             int ch = _inputBuffer[_inputPtr++];
-            if (ch == _separatorChar) { // common case, separator between columns
+            if (ch == _separatorChar && _skipSeparatorRest()) { // common case, separator between columns
                 break;
             }
             if (ch <= INT_SPACE) { // extra space, fine as well
@@ -1101,7 +1242,7 @@ public class CsvDecoder
                 continue;
             }
             _owner._reportUnexpectedCsvChar(ch, String.format(
-                    "Expected column separator character (%s) or end-of-line", _getCharDesc(_separatorChar)));
+                    "Expected column separator character (%s) or end-of-line", _getSeparatorDesc()));
         }
         return result;
     }
@@ -1156,7 +1297,7 @@ public class CsvDecoder
                 }
             }
             char ch = _inputBuffer[_inputPtr++];
-            if ((ch > ' ') || (ch == sep)) {
+            if ((ch > ' ') || (ch == sep && _hasSeparatorRest())) {
                 return ch;
             }
             switch (ch) {
@@ -1665,6 +1806,14 @@ public class CsvDecoder
             return "'" + c + "' (code " + ch + " / 0x" + Integer.toHexString(ch) + ")";
         }
         return "'" + c + "' (code " + ch + ")";
+    }
+
+    // @since 3.4
+    private String _getSeparatorDesc() {
+        if (_separatorRest == null) {
+            return _getCharDesc(_separatorChar);
+        }
+        return "\"" + (char) _separatorChar + new String(_separatorRest) + "\"";
     }
 
     private void _throwInternal() {
