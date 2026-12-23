@@ -56,6 +56,8 @@ implementations)
 #834: (yaml) Allow configuring limits of `YAMLAnchorReplayingParser`
   (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via
   `YAMLAnchorReplayingFactory.builder()`
+#836: (yaml) `YAMLFactory` constructed with builder is not JDK serializable
+  (since 3.2)
 
 3.3.1 (13-Dec-2026)
 
