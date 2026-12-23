@@ -23,7 +23,9 @@ public class YAMLFactory
     extends TextualTSFactory
     implements java.io.Serializable
 {
-    private static final long serialVersionUID = 1L;
+    // 3.3.2: changed from 1L since `_loadSettings` became transient ([dataformats-text#836]):
+    //   earlier versions would otherwise read content as if no YAML schema was configured
+    private static final long serialVersionUID = 2L;
 
     /**
      * Name used to identify YAML format.
