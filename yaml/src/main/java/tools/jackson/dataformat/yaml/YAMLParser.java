@@ -1028,7 +1028,8 @@ public class YAMLParser extends ParserBase
 
         // For FP, see if we might have decoded values already
         if ((_numTypesValid & NR_BIGDECIMAL) != 0) {
-            return _getBigDecimal();
+            // [dataformats-text#841]: as with `ParserBase`, limit scale of exposed `BigDecimal`s
+            return _validateBigDecimalScale(_getBigDecimal());
         }
         if ((_numTypesValid & NR_DOUBLE) != 0) {
             return _getNumberDouble();
