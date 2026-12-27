@@ -1003,42 +1003,15 @@ public class YAMLParser extends ParserBase
 
     @Override
     public Object getNumberValueDeferred() throws JacksonException {
-        // 01-Feb-2023, tatu: ParserBase implementation does not quite work
-        //   due to refactoring. So let's try to cobble something together
-
-        if (_currToken == JsonToken.VALUE_NUMBER_INT) {
-            // We might already have suitable value?
-            if ((_numTypesValid & NR_INT) != 0) {
-                return _numberInt;
-            }
-            if ((_numTypesValid & NR_LONG) != 0) {
-                return _numberLong;
-            }
-            if ((_numTypesValid & NR_BIGINT) != 0) {
-                return _getBigInteger();
-            }
-            if (_cleanedTextValue == null) {
-                _reportError("Internal number decoding error: `_cleanedTextValue` null when nothing decoded for `JsonToken.VALUE_NUMBER_INT`");
-            }
+        // If nothing decoded yet, expose (cleaned) text to let caller decode lazily:
+        // `ParserBase` would eagerly decode integers, and use `_textBuffer` (which is
+        // not used by this parser) for floating-point numbers
+        if ((_numTypesValid == NR_UNKNOWN)
+                && (_currToken == JsonToken.VALUE_NUMBER_INT
+                    || _currToken == JsonToken.VALUE_NUMBER_FLOAT)) {
             return _cleanedTextValue;
         }
-        if (_currToken != JsonToken.VALUE_NUMBER_FLOAT) {
-            _reportError("Current token ("+_currToken+") not numeric, can not use numeric value accessors");
-        }
-
-        // For FP, see if we might have decoded values already
-        if ((_numTypesValid & NR_BIGDECIMAL) != 0) {
-            return _getBigDecimal();
-        }
-        if ((_numTypesValid & NR_DOUBLE) != 0) {
-            return _getNumberDouble();
-        }
-        if ((_numTypesValid & NR_FLOAT) != 0) {
-            return _getNumberFloat();
-        }
-
-        // But if not, same as BigInteger, let lazy/deferred handling be done
-        return _cleanedTextValue;
+        return super.getNumberValueDeferred();
     }
 
     @Override
