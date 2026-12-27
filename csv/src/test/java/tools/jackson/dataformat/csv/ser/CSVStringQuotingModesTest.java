@@ -97,6 +97,43 @@ public class CSVStringQuotingModesTest extends ModuleTestBase
     }
 
     @Test
+    public void testQuotingDisabledWithEscapeChar() throws Exception {
+        CsvSchema noQuotes = SCHEMA.withoutQuoteChar().withEscapeChar('\\');
+        assertEquals("id,a\\,b\n", _write(MAPPER, noQuotes, "a,b"));
+        assertEquals("id,a\\nb\n", _write(MAPPER, noQuotes, "a\nb"));
+        assertEquals("id,a\\rb\n", _write(MAPPER, noQuotes, "a\rb"));
+        assertEquals("id,a\\\\b\n", _write(MAPPER, noQuotes, "a\\b"));
+        assertEquals("id,abc\n", _write(MAPPER, noQuotes, "abc"));
+        // and the separator is escaped past the output buffer boundary too
+        assertEquals("id," + _repeat('z', 1200) + "\\," + _repeat('z', 1300) + "\n",
+                _write(MAPPER, noQuotes, HUGE_COMMA));
+        // all of which the parser reads back as the value written
+        assertEquals("a,b", _readValue(MAPPER, noQuotes, _write(MAPPER, noQuotes, "a,b")));
+        assertEquals("a\nb", _readValue(MAPPER, noQuotes, _write(MAPPER, noQuotes, "a\nb")));
+        assertEquals("a\\b", _readValue(MAPPER, noQuotes, _write(MAPPER, noQuotes, "a\\b")));
+    }
+
+    @Test
+    public void testQuotingDisabledWithEscapeCharForHeader() throws Exception {
+        CsvSchema noQuotes = CsvSchema.builder()
+                .addColumn("id").addColumn("a,b")
+                .setUseHeader(true)
+                .disableQuoteChar()
+                .setEscapeChar('\\')
+                .build();
+        StringWriter sw = new StringWriter();
+        try (JsonGenerator g = MAPPER.writer(noQuotes).createGenerator(sw)) {
+            g.writeStartObject();
+            g.writeName("id");
+            g.writeString("id");
+            g.writeName("a,b");
+            g.writeString("x");
+            g.writeEndObject();
+        }
+        assertEquals("id,a\\,b\nid,x\n", sw.toString());
+    }
+
+    @Test
     public void testAlwaysQuote() throws Exception {
         CsvMapper always = CsvMapper.builder()
                 .enable(CsvWriteFeature.ALWAYS_QUOTE_STRINGS).build();
@@ -156,6 +193,7 @@ public class CSVStringQuotingModesTest extends ModuleTestBase
         schemaVariants.add(s -> s.withEscapeChar('\\'));
         schemaVariants.add(s -> s.withEscapeChar('\\').withComments());
         schemaVariants.add(CsvSchema::withoutQuoteChar);
+        schemaVariants.add(s -> s.withoutQuoteChar().withEscapeChar('\\'));
 
         int count = 0;
         int skipped = 0;
