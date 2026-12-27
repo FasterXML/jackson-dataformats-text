@@ -42,6 +42,8 @@ implementations)
   of TOML number
  (fix by @Support-itecz)
 #841: Support `StreamReadConstraints.maxBigDecimalScale` for YAML, TOML
+  (note: for TOML, limit applies to all finite floating-point numbers in document,
+  even if only accessed as `double`)
  (fix by @cowtowncoder, w/ Claude code)
 
 3.3.2 (not yet released)

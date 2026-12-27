@@ -13,6 +13,15 @@ import tools.jackson.core.io.UTF8Writer;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.node.TreeTraversingParser;
 
+/**
+ * {@link TokenStreamFactory} implementation for reading and writing TOML content.
+ *<p>
+ * Note on {@link StreamReadConstraints}: the whole document is parsed when parser is
+ * constructed, so limits on nesting depth, name length and numbers are checked for all
+ * content at that point. In particular,
+ * {@link StreamReadConstraints.Builder#maxBigDecimalScale(int)} (if set) applies to
+ * every finite floating-point number, even if only accessed as {@code double}.
+ */
 public final class TomlFactory extends TextualTSFactory
 {
     private final static long serialVersionUID = 1L;

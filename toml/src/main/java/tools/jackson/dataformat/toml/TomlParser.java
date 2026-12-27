@@ -508,7 +508,8 @@ class TomlParser {
                 BigDecimal dec = NumberInput.parseBigDecimal(
                         text, tomlFactory.isEnabled(StreamReadFeature.USE_FAST_BIG_NUMBER_PARSER));
                 // [dataformats-text#841]: need to check eagerly: values are exposed via
-                // `TreeTraversingParser`, which does not check scale
+                // `TreeTraversingParser`, which does not check scale. This means that limit
+                // applies even if value is only ever accessed as `double`
                 streamReadConstraints.validateBigDecimalScale(dec.scale());
                 return factory.numberNode(dec);
             } catch (NumberFormatException | StreamConstraintsException e) {
