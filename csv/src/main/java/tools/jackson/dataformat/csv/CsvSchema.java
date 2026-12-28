@@ -1458,9 +1458,7 @@ public class CsvSchema
     }
 
     public CsvSchema withoutColumns() {
-        return new CsvSchema(NO_COLUMNS, _features,
-                _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
-                _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
+        return new CsvSchema(this, NO_COLUMNS);
     }
 
     /**
