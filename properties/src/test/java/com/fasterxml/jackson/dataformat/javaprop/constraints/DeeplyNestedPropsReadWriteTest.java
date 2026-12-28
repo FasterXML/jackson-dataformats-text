@@ -1,6 +1,12 @@
 package com.fasterxml.jackson.dataformat.javaprop.constraints;
 
+import java.io.UncheckedIOException;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Properties;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.fasterxml.jackson.core.*;
 import com.fasterxml.jackson.core.exc.StreamConstraintsException;
@@ -8,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.javaprop.*;
+import com.fasterxml.jackson.dataformat.javaprop.util.JPropNodeBuilder;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,6 +32,16 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
             .build()
             );
 
+    private final ObjectMapper PROPS_MAPPER_UNCONSTR = propertiesMapperBuilder(
+            JavaPropsFactory.builder()
+                .streamReadConstraints(StreamReadConstraints.builder()
+                    .maxNestingDepth(Integer.MAX_VALUE).build())
+            .build()
+            ).build();
+
+    private final static String READ_DEPTH_EXCEEDED_MSG =
+            "Document nesting depth (11) exceeds the maximum allowed (10, from `StreamReadConstraints.getMaxNestingDepth()`)";
+
     @Test
     public void testDeepNestingRead() throws Exception
     {
@@ -40,7 +57,7 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
             while (p.nextToken() != null) { }
             fail("expected StreamConstraintsException");
         } catch (StreamConstraintsException e) {
-            assertEquals("Document nesting depth (11) exceeds the maximum allowed (10, from `StreamReadConstraints.getMaxNestingDepth()`)",
+            assertEquals(READ_DEPTH_EXCEEDED_MSG,
                     e.getMessage());
         }
     }
@@ -77,11 +94,7 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
     public void testDeeplyNestedReadWithUnconstrainedMapper() throws Exception {
         final int depth = 1500;
         final String doc = createDeepNestedString(depth);
-        final JavaPropsFactory factory = JavaPropsFactory.builder()
-                .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(Integer.MAX_VALUE).build())
-                .build();
-        final ObjectMapper mapper = propertiesMapperBuilder(factory).build();
-        try (JsonParser p = mapper.createParser(doc)) {
+        try (JsonParser p = PROPS_MAPPER_UNCONSTR.createParser(doc)) {
             while (p.nextToken() != null) { }
         }
     }
@@ -102,6 +115,12 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
     @Test
     public void testMaxDepthWithPathOnly() throws Exception {
         _testMaxDepth(JavaPropsSchema.emptySchema().withoutIndexMarker(), "a", ".a");
+    }
+
+    @Test
+    public void testMaxDepthWithPrefix() throws Exception {
+        // Prefix is not part of the path
+        _testMaxDepth(JavaPropsSchema.emptySchema().withPrefix("pre"), "pre.a", ".a");
     }
 
     @Test
@@ -150,9 +169,34 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
             try (JsonParser p = PROPS_MAPPER_CONSTR.reader(schema).createParser(doc)) {
                 StreamConstraintsException e = assertThrows(StreamConstraintsException.class,
                         () -> p.nextToken());
-                assertEquals("Document nesting depth (11) exceeds the maximum allowed (10, from `StreamReadConstraints.getMaxNestingDepth()`)",
+                assertEquals(READ_DEPTH_EXCEEDED_MSG,
                         e.getMessage());
             }
+        }
+    }
+
+    // Variants that do not take constraints should use the default ones
+    @SuppressWarnings("deprecation")
+    @Test
+    public void testDefaultMaxDepthWithoutConstraints() throws Exception
+    {
+        final JavaPropsSchema schema = JavaPropsSchema.emptySchema();
+        final int maxDepth = StreamReadConstraints.defaults().getMaxNestingDepth();
+
+        Map<?,?> ok = Collections.singletonMap("a" + _repeat(".a", maxDepth - 1), "value");
+        assertNotNull(JPropNodeBuilder.build(ok, schema));
+
+        Properties tooDeep = new Properties();
+        tooDeep.put("a" + _repeat(".a", maxDepth), "value");
+        for (Executable call : new Executable[] {
+                () -> JPropNodeBuilder.build(tooDeep, schema),
+                () -> JPropNodeBuilder.build(schema, tooDeep)
+        }) {
+            UncheckedIOException e = assertThrows(UncheckedIOException.class, call);
+            assertInstanceOf(StreamConstraintsException.class, e.getCause());
+            assertTrue(e.getCause().getMessage().startsWith(
+                    "Document nesting depth (" + (maxDepth + 1) + ") exceeds the maximum allowed"),
+                    "unexpected exception message: " + e.getCause().getMessage());
         }
     }
 
@@ -161,12 +205,9 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
     public void testDeepIndexOnlyWithUnconstrainedMapper() throws Exception
     {
         final int count = 100_000;
-        final JavaPropsFactory factory = JavaPropsFactory.builder()
-                .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(Integer.MAX_VALUE).build())
-                .build();
-        final ObjectMapper mapper = propertiesMapperBuilder(factory).build();
         int arrays = 0;
-        try (JsonParser p = mapper.reader(JavaPropsSchema.emptySchema().withoutPathSeparator())
+        try (JsonParser p = PROPS_MAPPER_UNCONSTR
+                .reader(JavaPropsSchema.emptySchema().withoutPathSeparator())
                 .createParser("a" + _repeat("[1]", count) + "=value")) {
             JsonToken t;
             while ((t = p.nextToken()) != null) {
@@ -179,11 +220,7 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
     }
 
     private String _repeat(String str, int count) {
-        StringBuilder sb = new StringBuilder(str.length() * count);
-        while (--count >= 0) {
-            sb.append(str);
-        }
-        return sb.toString();
+        return String.join("", Collections.nCopies(count, str));
     }
 
     private JsonNode createDeepNestedDoc(final int depth) throws Exception

@@ -5,9 +5,6 @@ import java.util.Deque;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.core.StreamReadConstraints;
-import com.fasterxml.jackson.core.exc.StreamConstraintsException;
-
 import com.fasterxml.jackson.dataformat.javaprop.JavaPropsSchema;
 
 /**
@@ -17,11 +14,6 @@ import com.fasterxml.jackson.dataformat.javaprop.JavaPropsSchema;
  */
 public abstract class JPropPathSplitter
 {
-    // Used when caller does not pass constraints
-    private final static StreamReadConstraints UNLIMITED_DEPTH = StreamReadConstraints.builder()
-            .maxNestingDepth(Integer.MAX_VALUE)
-            .build();
-
     protected final boolean _useSimpleIndex;
 
     protected JPropPathSplitter(boolean useSimpleIndex) {
@@ -65,40 +57,11 @@ public abstract class JPropPathSplitter
     /**
      * Main access method for splitting key into one or more segments and using
      * segmentation to add the String value as a node in its proper location.
-     *<p>
-     * NOTE: does not limit nesting depth.
      * 
      * @return Newly added node
      */
-    public JPropNode splitAndAdd(JPropNode parent,
-            String key, String value)
-    {
-        try {
-            return splitAndAdd(parent, key, value, UNLIMITED_DEPTH);
-        } catch (StreamConstraintsException e) { // should never occur
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /**
-     * Variant that verifies that the maximum nesting depth is not exceeded, before
-     * adding each segment. Since root node represents the root-level Object
-     * (or Array), depth is the same as the number of segments.
-     *<p>
-     * NOTE: default implementation calls the variant without constraints, for
-     * compatibility with custom sub-classes: sub-classes must override at least one
-     * of the two.
-     *
-     * @return Newly added node
-     *
-     * @since 2.21.11
-     */
-    protected JPropNode splitAndAdd(JPropNode parent,
-            String key, String value, StreamReadConstraints constraints)
-        throws StreamConstraintsException
-    {
-        return splitAndAdd(parent, key, value);
-    }
+    public abstract JPropNode splitAndAdd(JPropNode parent,
+            String key, String value);
 
     /*
     /**********************************************************************
@@ -164,11 +127,9 @@ public abstract class JPropPathSplitter
         private NonSplitting() { super(false); }
         
         @Override
-        protected JPropNode splitAndAdd(JPropNode parent,
-                String key, String value, StreamReadConstraints constraints)
-            throws StreamConstraintsException
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
         {
-            constraints.validateNestingDepth(1);
             return parent.addByName(key).setValue(value);
         }
     }
@@ -190,33 +151,26 @@ public abstract class JPropPathSplitter
         }        
 
         @Override
-        protected JPropNode splitAndAdd(JPropNode parent,
-                String key, String value, StreamReadConstraints constraints)
-            throws StreamConstraintsException
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
         {
             JPropNode curr = parent;
             int start = 0;
-            int depth = 0;
             final int keyLen = key.length();
             int ix;
 
             while ((ix = key.indexOf(_pathSeparatorChar, start)) >= start) {
                 if (ix > start) { // segment before separator
                     if (key.charAt(ix - 1) == _pathSeparatorEscapeChar) { //potentially escaped, so process slowly
-                      return _continueWithEscapes(curr, key, start, value,
-                              constraints, depth);
+                      return _continueWithEscapes(curr, key, start, value);
                     }
                     String segment = key.substring(start, ix);
-                    constraints.validateNestingDepth(++depth);
                     curr = _addSegment(curr, segment);
                 }
                 start = ix + 1;
                 if (start == keyLen) {
                     break;
                 }
-            }
-            if (start < keyLen) {
-                constraints.validateNestingDepth(++depth);
             }
             return _lastSegment(curr, key, start, keyLen).setValue(value);
         }
@@ -226,10 +180,7 @@ public abstract class JPropPathSplitter
         // before the path separator char.
         // Note that this resets back to the previous start, so one segment 
         // is scanned twice.
-        private JPropNode _continueWithEscapes(JPropNode parent, String key, int start, String value,
-                StreamReadConstraints constraints, int depth)
-            throws StreamConstraintsException
-        {
+        private JPropNode _continueWithEscapes(JPropNode parent, String key, int start, String value) {
             JPropNode curr = parent;
           
             int keylen = key.length();
@@ -245,7 +196,6 @@ public abstract class JPropPathSplitter
                     if (escCount > 0) {
                         segment.append(key, start, ix - ((escCount + 1) >> 1));
                         if (escCount % 2 == 0) {
-                            constraints.validateNestingDepth(++depth);
                             curr = _addSegment(curr, segment.toString());
                             segment = new StringBuilder();
                             start = ix + 1;
@@ -256,7 +206,6 @@ public abstract class JPropPathSplitter
                         escCount = 0;
                     } else {
                         segment.append(key, start, ix);
-                        constraints.validateNestingDepth(++depth);
                         curr = _addSegment(curr, segment.toString());
                         segment = new StringBuilder();
                         start = ix + 1;
@@ -266,7 +215,6 @@ public abstract class JPropPathSplitter
                 }             
             }
             segment.append(key, start, keylen);
-            constraints.validateNestingDepth(++depth);
             curr = _addSegment(curr, segment.toString()).setValue(value);
             
             return curr;            
@@ -290,29 +238,23 @@ public abstract class JPropPathSplitter
         }
 
         @Override
-        protected JPropNode splitAndAdd(JPropNode parent,
-                String key, String value, StreamReadConstraints constraints)
-            throws StreamConstraintsException
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
         {
             JPropNode curr = parent;
             int start = 0;
-            int depth = 0;
             final int keyLen = key.length();
             int ix;
 
             while ((ix = key.indexOf(_pathSeparator, start)) >= start) {
                 if (ix > start) { // segment before separator
                     String segment = key.substring(start, ix);
-                    constraints.validateNestingDepth(++depth);
                     curr = _addSegment(curr, segment);
                 }
                 start = ix + _pathSeparatorLength;
                 if (start == key.length()) {
                     break;
                 }
-            }
-            if (start < keyLen) {
-                constraints.validateNestingDepth(++depth);
             }
             return _lastSegment(curr, key, start, keyLen).setValue(value);
         }
@@ -335,42 +277,42 @@ public abstract class JPropPathSplitter
             _startMarker = indexMarker.getStart();
             _endMarker = indexMarker.getEnd();
             _indexMatch = Pattern.compile(String.format("(.*)%s(\\d{1,9})%s$",
-                    Pattern.quote(indexMarker.getStart()),
-                    Pattern.quote(indexMarker.getEnd())));
+                    Pattern.quote(_startMarker),
+                    Pattern.quote(_endMarker)));
         }
 
         @Override
-        protected JPropNode splitAndAdd(JPropNode parent,
-                String key, String value, StreamReadConstraints constraints)
-            throws StreamConstraintsException
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
         {
             Matcher m = _indexMatch.matcher(key);
             // short-cut for common case of no index:
             if (!m.matches()) {
-                constraints.validateNestingDepth(1);
                 return _addSegment(parent, key).setValue(value);
             }
-            // otherwise "peel" away index layers, last one first. Avoids recursion, as well as
-            // use of (backtracking) regexp for each layer, as there may be many layers
-            final Deque<Integer> indexes = new ArrayDeque<>();
-            int end = m.end(1);
-            indexes.push(Integer.parseInt(m.group(2)));
-            // one level for name, one for the last index
-            int depth = 2;
-            constraints.validateNestingDepth(depth);
+            // otherwise we need to "peel" away layers
+            return _splitMore(parent, m.group(1), m.group(2))
+                    .setValue(value);
+        }
 
+        protected JPropNode _splitMore(JPropNode parent, String prefix, String indexStr)
+        {
+            // Last index first. Avoids recursion, as well as use of (backtracking) regexp
+            // for each layer, as there may be many layers
+            final Deque<Integer> indexes = new ArrayDeque<>();
+            indexes.push(Integer.parseInt(indexStr));
+            int end = prefix.length();
             int start;
-            while ((start = _findIndexStart(key, end)) >= 0) {
-                constraints.validateNestingDepth(++depth);
-                indexes.push(Integer.parseInt(key.substring(start + _startMarker.length(),
+            while ((start = _findIndexStart(prefix, end)) >= 0) {
+                indexes.push(Integer.parseInt(prefix.substring(start + _startMarker.length(),
                         end - _endMarker.length())));
                 end = start;
             }
-            parent = _addSegment(parent, key.substring(0, end));
+            parent = _addSegment(parent, prefix.substring(0, end));
             for (Integer index : indexes) {
                 parent = parent.addByIndex(index);
             }
-            return parent.setValue(value);
+            return parent;
         }
 
         /**
@@ -438,9 +380,8 @@ public abstract class JPropPathSplitter
         }
 
         @Override
-        protected JPropNode splitAndAdd(JPropNode parent,
-                String key, String value, StreamReadConstraints constraints)
-            throws StreamConstraintsException
+        public JPropNode splitAndAdd(JPropNode parent,
+                String key, String value)
         {
             // [dataformats-text#100]: handle possible prefix
             if (_prefix != null) {
@@ -450,11 +391,10 @@ public abstract class JPropPathSplitter
                 key = key.substring(_prefix.length());
             }            
             if (key.indexOf(_indexFirstChar) < 0) { // no index start marker
-                return _simpleSplitter.splitAndAdd(parent, key, value, constraints);
+                return _simpleSplitter.splitAndAdd(parent, key, value);
             }
             Matcher m = _indexMatch.matcher(key);
             int start = 0;
-            int depth = 0;
 
             while (m.find()) {
                 // which match did we get? Either path separator (1), or index (2)
@@ -463,7 +403,6 @@ public abstract class JPropPathSplitter
                 if (ix >= 0) { // path separator...
                     if (ix > start) {
                         String segment = key.substring(start, ix);
-                        constraints.validateNestingDepth(++depth);
                         parent = _addSegment(parent, segment);
                     }
                     start = m.end(1);
@@ -473,16 +412,11 @@ public abstract class JPropPathSplitter
                 ix = m.start(2);
                 if (ix > start) {
                     String segment = key.substring(start, ix);
-                    constraints.validateNestingDepth(++depth);
                     parent = _addSegment(parent, segment);
                 }
                 start = m.end(2);
                 ix = Integer.parseInt(m.group(3));
-                constraints.validateNestingDepth(++depth);
                 parent = parent.addByIndex(ix);
-            }
-            if (start < key.length()) {
-                constraints.validateNestingDepth(++depth);
             }
             return _lastSegment(parent, key, start, key.length()).setValue(value);
         }
