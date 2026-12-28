@@ -343,3 +343,9 @@ Itecz Solution (@Support-itecz)
 * Contributed fix for #833: (yaml) Limit total number of events
   `YAMLAnchorReplayingParser` replays for aliases (GHSA-69r6-pqjf-63xx)
  (2.21.11)
+
+Gal Be (@g4lb)
+
+* Reported #844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when
+  building the tree, not only when traversing it (GHSA-wmf6-mvw6-r99q)
+ (2.21.11)
