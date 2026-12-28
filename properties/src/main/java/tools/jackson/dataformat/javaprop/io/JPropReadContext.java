@@ -52,7 +52,9 @@ public abstract class JPropReadContext
         super(contextType, -1);
         _parent = p;
         _branchText = node.getValue();
-        _nestingDepth = (p == null) ? 0 : p._nestingDepth + 1;
+        // NOTE: unlike with most formats, there is no separate "root" context: outermost
+        // context is that of the root-level Object (or Array), so depth starts at 1
+        _nestingDepth = (p == null) ? 1 : p._nestingDepth + 1;
     }
 
     public static JPropReadContext create(JPropNode root) {
