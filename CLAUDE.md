@@ -10,13 +10,14 @@ This file documents the **2.x line** (target branch: `2.x`, currently `2.24.0-SN
 
 **Branches** (versions as of Nov 2026; check each branch's `pom.xml` for the current one):
 - `2.x` — active development for the next 2.x minor release (2.24.0-SNAPSHOT)
-- `2.21`, `2.23` — maintenance branches for patch releases; fixes get release-notes entries here.
+- `2.21`, `2.23` — the only 2.x branches open for patch releases; fixes get release-notes entries here.
   `2.21` is the oldest active branch
-- `2.22` — still part of the merge-forward chain (fixes are merged through it),
-  but no release-notes entries are added on it
+- `2.22` — closed, no more releases: only part of the merge-forward chain (fixes are merged
+  through it), no release-notes entries are added on it
 - `2.18`, `2.19`, `2.20` — inactive: no fixes, not part of the merge-forward chain
 - `3.x` — Jackson 3.4 development (3.4.0-SNAPSHOT)
-- `3.1`, `3.2`, `3.3` — Jackson 3 patch branches (3.1.10, 3.2.5, 3.3.1 SNAPSHOTs)
+- `3.1`, `3.3` — the only Jackson 3 branches open for patch releases
+- `3.2` — closed, no more releases: only part of the merge-forward chain, same as `2.22`
 - `master` — not used
 
 **Merge-forward convention:** fixes land on the **oldest** branch that should receive them, then are
