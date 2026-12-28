@@ -13,12 +13,14 @@ Jackson Dataformats Text is a multi-module umbrella project providing Jackson da
 ## Branch Strategy
 
 - `3.x` - main branch, use for new features, pull requests.
-- `3.1`, `3.2`, `3.3` - patch lines (`3.1.x`, `3.2.x`, `3.3.x`); bug fixes only, no new API.
+- `3.1`, `3.3` - patch lines (`3.1.x`, `3.3.x`) open for releases; bug fixes only, no new API.
+- `3.2` - closed, no more releases: only part of the merge-forward chain (fixes are merged
+  through it), no release-notes entries are added for it.
 - Use `@since 3.4` in Javadoc for new additions on the `3.x` branch: this must match
   the `3.x` pom version (currently 3.4.0-SNAPSHOT), so re-check it after a minor release.
 
 Merges flow forward: `2.x` -> `3.1` -> `3.2` -> `3.3` -> `3.x`. When a 2.x change is a new
-feature, it must not land in the `3.1`/`3.2`/`3.3` patch lines: null-merge it at `3.1`
+feature, it must not land in the `3.1`/`3.2`/`3.3` branches: null-merge it at `3.1`
 (`git merge -s ours 2.x`) so the merge is recorded but no content is taken, then port
 it to `3.x` by hand. The null merge keeps future `2.x` -> `3.1` merges conflict-free.
 Caution: `-s ours` discards *everything* pending from 2.x, not just the one change, so
@@ -247,8 +249,7 @@ When the underlying issue is fixed, remove `@JacksonTestFailureExpected` and mov
 
 ## Version Information
 
-- Current version: 3.4.0-SNAPSHOT (on `3.x`; patch lines `3.1`/`3.2`/`3.3` are on
-  3.1.11-SNAPSHOT / 3.2.5-SNAPSHOT / 3.3.2-SNAPSHOT -- check the pom rather than trusting this line)
+- Current version: 3.4.0-SNAPSHOT (on `3.x`; for other branches check the pom)
 - Parent POM: `jackson-base` from tools.jackson
 - Java requirement: Java 17+ (tested on 17, 21, 25)
 - Maven: 3.9.11 (via wrapper)
