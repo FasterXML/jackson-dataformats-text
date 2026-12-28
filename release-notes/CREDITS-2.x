@@ -397,3 +397,9 @@ Francesco Nigro (@franz1981)
 * Reported, contributed fix for #814: (csv) `CsvParser` does not return its
   `BufferRecycler` to the pool after reaching end-of-input
  (2.24.0)
+
+Gal Be (@g4lb)
+
+* Reported #844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when
+  building the tree, not only when traversing it (GHSA-wmf6-mvw6-r99q)
+ (2.21.11)
