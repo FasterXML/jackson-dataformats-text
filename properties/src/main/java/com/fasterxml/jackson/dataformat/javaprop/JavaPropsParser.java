@@ -233,7 +233,8 @@ public class JavaPropsParser extends ParserMinimalBase
             if (_closed) {
                 return null;
             }
-            JPropNode root = JPropNodeBuilder.build(_sourceContent, _schema);
+            JPropNode root = JPropNodeBuilder.build(_sourceContent, _schema,
+                    streamReadConstraints());
             _readContext = JPropReadContext.create(root);
 
             // 30-Mar-2016, tatu: For debugging can be useful:
