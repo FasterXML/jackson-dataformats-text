@@ -1,8 +1,10 @@
 package com.fasterxml.jackson.dataformat.javaprop.util;
 
+import java.io.UncheckedIOException;
 import java.util.*;
 
 import com.fasterxml.jackson.core.StreamReadConstraints;
+import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 
 /**
  * Value in an ordered tree presentation built from an arbitrarily ordered
@@ -55,7 +57,10 @@ public class JPropNode
 
     private JPropNode _createChild() {
         if (_maxChildDepth <= 0) {
-            throw new MaxDepthExceededException();
+            // Methods that add nodes cannot throw checked exceptions, so need to wrap;
+            // `JPropNodeBuilder` converts to the standard exception (with actual limit)
+            throw new UncheckedIOException(new StreamConstraintsException(
+"Document nesting depth exceeds the maximum allowed (from `StreamReadConstraints.getMaxNestingDepth()`)"));
         }
         return new JPropNode(_maxChildDepth - 1);
     }
@@ -162,18 +167,5 @@ public class JPropNode
             return result;
         }
         return _value;
-    }
-
-    /**
-     * Internal exception, needed since methods that add nodes cannot throw (checked)
-     * {@code StreamConstraintsException}: converted by {@link JPropNodeBuilder}.
-     */
-    static final class MaxDepthExceededException extends RuntimeException
-    {
-        private static final long serialVersionUID = 1L;
-
-        MaxDepthExceededException() {
-            super("Maximum nesting depth exceeded", null, false, false);
-        }
     }
 }

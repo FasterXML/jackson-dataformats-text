@@ -66,7 +66,7 @@ public class JPropNodeBuilder
                 splitter.splitAndAdd(root, key, value);
             }
             return root;
-        } catch (JPropNode.MaxDepthExceededException e) {
+        } catch (UncheckedIOException e) { // from `JPropNode`, for exceeding maximum depth
             // to get the standard exception
             constraints.validateNestingDepth(maxDepth + 1);
             throw e; // should never get here
