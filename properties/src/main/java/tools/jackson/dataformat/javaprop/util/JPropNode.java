@@ -3,7 +3,6 @@ package tools.jackson.dataformat.javaprop.util;
 import java.util.*;
 
 import tools.jackson.core.StreamReadConstraints;
-import tools.jackson.core.exc.StreamConstraintsException;
 
 /**
  * Value in an ordered tree presentation built from an arbitrarily ordered
@@ -32,35 +31,36 @@ public class JPropNode
      */
     protected Map<String, JPropNode> _byName;
 
-    protected boolean _hasContents = false;
-
     /**
-     * Number of levels that may still be added below this node. Tracked by nodes (and not
-     * code that adds them) so that maximum depth is enforced regardless of how
-     * paths are split.
+     * Constraints used for limiting nesting depth. Enforced by nodes (and not
+     * code that adds them) so that limit applies regardless of how paths are split.
      */
-    private final int _maxChildDepth;
+    private final StreamReadConstraints _constraints;
 
     /**
-     * Constructor for root nodes that uses maximum nesting depth of
-     * {@link StreamReadConstraints#defaults()}.
+     * Number of path segments from the root node (which has depth of 0)
+     */
+    private final int _depth;
+
+    /**
+     * Constructor for root nodes that uses {@link StreamReadConstraints#defaults()}.
      */
     public JPropNode() {
-        this(StreamReadConstraints.defaults().getMaxNestingDepth());
+        this(StreamReadConstraints.defaults(), 0);
     }
 
     // @since 3.1.11
-    JPropNode(int maxChildDepth) {
-        _maxChildDepth = maxChildDepth;
+    JPropNode(StreamReadConstraints constraints, int depth) {
+        _constraints = constraints;
+        _depth = depth;
     }
 
     private JPropNode _createChild() {
-        if (_maxChildDepth <= 0) {
-            // `JPropNodeBuilder` converts to the standard exception (with actual limit)
-            throw new StreamConstraintsException(
-"Document nesting depth exceeds the maximum allowed (from `StreamReadConstraints.getMaxNestingDepth()`)");
-        }
-        return new JPropNode(_maxChildDepth - 1);
+        // Root value is the first level, and leaf nodes are scalars: so nesting depth
+        // is the same as the number of path segments
+        final int depth = _depth + 1;
+        _constraints.validateNestingDepth(depth);
+        return new JPropNode(_constraints, depth);
     }
 
     public JPropNode setValue(String v) {
@@ -74,7 +74,6 @@ public class JPropNode
         if (_byName != null) {
             return addByName(String.valueOf(index));
         }
-        _hasContents = true;
         if (_byIndex == null) {
             _byIndex = new TreeMap<>();
         }
@@ -89,7 +88,6 @@ public class JPropNode
 
     public JPropNode addByName(String name) {
         // if former index entries, first coerce them
-        _hasContents = true;
         if (_byIndex != null) {
             if (_byName == null) {
                 _byName = new LinkedHashMap<>();
@@ -113,7 +111,7 @@ public class JPropNode
     }
 
     public boolean isLeaf() {
-        return !_hasContents && (_value != null);
+        return (_byIndex == null) && (_byName == null) && (_value != null);
     }
 
     public boolean isArray() {
