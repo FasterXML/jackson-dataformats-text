@@ -1,5 +1,7 @@
 package com.fasterxml.jackson.dataformat.javaprop.util;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -265,14 +267,18 @@ public abstract class JPropPathSplitter
     public static class IndexOnlySplitter extends JPropPathSplitter
     {
         protected final Pattern _indexMatch;
-        
+
+        private final String _startMarker, _endMarker;
+
         public IndexOnlySplitter(boolean useSimpleIndex,
                 Markers indexMarker)
         {
             super(useSimpleIndex);
+            _startMarker = indexMarker.getStart();
+            _endMarker = indexMarker.getEnd();
             _indexMatch = Pattern.compile(String.format("(.*)%s(\\d{1,9})%s$",
-                    Pattern.quote(indexMarker.getStart()),
-                    Pattern.quote(indexMarker.getEnd())));
+                    Pattern.quote(_startMarker),
+                    Pattern.quote(_endMarker)));
         }
 
         @Override
@@ -284,21 +290,38 @@ public abstract class JPropPathSplitter
             if (!m.matches()) {
                 return _addSegment(parent, key).setValue(value);
             }
-            // otherwise we need recursion as we "peel" away layers
+            // otherwise we need to "peel" away layers
             return _splitMore(parent, m.group(1), m.group(2))
                     .setValue(value);
         }
 
         protected JPropNode _splitMore(JPropNode parent, String prefix, String indexStr)
         {
-            int ix = Integer.parseInt(indexStr);
-            Matcher m = _indexMatch.matcher(prefix);
-            if (!m.matches()) {
-                parent = _addSegment(parent, prefix);
-            } else {
-                parent = _splitMore(parent, m.group(1), m.group(2));
+            // Last index first. Avoids recursion, as well as use of (backtracking) regexp
+            // for each layer, as there may be many layers
+            final Deque<Integer> indexes = new ArrayDeque<>();
+            indexes.push(Integer.parseInt(indexStr));
+            int end = prefix.length();
+            int digitsEnd;
+            while (prefix.startsWith(_endMarker, digitsEnd = end - _endMarker.length())) {
+                // must have at least one digit between markers
+                final int start = prefix.lastIndexOf(_startMarker,
+                        digitsEnd - 1 - _startMarker.length());
+                if (start < 0) {
+                    break;
+                }
+                final int index = _asInt(prefix.substring(start + _startMarker.length(), digitsEnd));
+                if (index < 0) { // not a (valid) index
+                    break;
+                }
+                indexes.push(index);
+                end = start;
             }
-            return parent.addByIndex(ix);
+            parent = _addSegment(parent, prefix.substring(0, end));
+            for (Integer index : indexes) {
+                parent = parent.addByIndex(index);
+            }
+            return parent;
         }
     }
 
