@@ -2,6 +2,8 @@ package tools.jackson.dataformat.javaprop.util;
 
 import java.util.*;
 
+import tools.jackson.core.StreamReadConstraints;
+
 /**
  * Value in an ordered tree presentation built from an arbitrarily ordered
  * set of flat input values. Since either index- OR name-based access is to
@@ -29,7 +31,37 @@ public class JPropNode
      */
     protected Map<String, JPropNode> _byName;
 
-    protected boolean _hasContents = false;
+    /**
+     * Constraints used for limiting nesting depth. Enforced by nodes (and not
+     * code that adds them) so that limit applies regardless of how paths are split.
+     */
+    private final StreamReadConstraints _constraints;
+
+    /**
+     * Number of path segments from the root node (which has depth of 0)
+     */
+    private final int _depth;
+
+    /**
+     * Constructor for root nodes that uses {@link StreamReadConstraints#defaults()}.
+     */
+    public JPropNode() {
+        this(StreamReadConstraints.defaults(), 0);
+    }
+
+    // @since 3.1.11
+    JPropNode(StreamReadConstraints constraints, int depth) {
+        _constraints = constraints;
+        _depth = depth;
+    }
+
+    private JPropNode _createChild() {
+        // Root value is the first level, and leaf nodes are scalars: so nesting depth
+        // is the same as the number of path segments
+        final int depth = _depth + 1;
+        _constraints.validateNestingDepth(depth);
+        return new JPropNode(_constraints, depth);
+    }
 
     public JPropNode setValue(String v) {
         // should we care about overwrite?
@@ -42,14 +74,13 @@ public class JPropNode
         if (_byName != null) {
             return addByName(String.valueOf(index));
         }
-        _hasContents = true;
         if (_byIndex == null) {
             _byIndex = new TreeMap<>();
         }
         Integer key = Integer.valueOf(index);
         JPropNode n = _byIndex.get(key);
         if (n == null) {
-            n = new JPropNode();
+            n = _createChild();
             _byIndex.put(key, n);
         }
         return n;
@@ -57,7 +88,6 @@ public class JPropNode
 
     public JPropNode addByName(String name) {
         // if former index entries, first coerce them
-        _hasContents = true;
         if (_byIndex != null) {
             if (_byName == null) {
                 _byName = new LinkedHashMap<>();
@@ -75,13 +105,13 @@ public class JPropNode
                 return old;
             }
         }
-        JPropNode result = new JPropNode();
+        JPropNode result = _createChild();
         _byName.put(name, result);
         return result;
     }
 
     public boolean isLeaf() {
-        return !_hasContents && (_value != null);
+        return (_byIndex == null) && (_byName == null) && (_value != null);
     }
 
     public boolean isArray() {
