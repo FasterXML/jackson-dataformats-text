@@ -386,3 +386,9 @@ Caio Vinicius (@caiocv18)
 
 * Fixed #781: (toml) `TomlGenerator.writeName()`: rejected key leaves generator stuck
  (2.23.1)
+
+Gal Be (@g4lb)
+
+* Reported #844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when
+  building the tree, not only when traversing it (GHSA-wmf6-mvw6-r99q)
+ (2.21.11)

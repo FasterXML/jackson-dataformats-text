@@ -22,6 +22,10 @@ Active Maintainers:
   for aliases (GHSA-69r6-pqjf-63xx)
  (reported by @gtkrish85)
  (fix by @Support-itecz)
+#844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when building
+  the tree, not only when traversing it; also count root value as the first level
+  (maximum depth was off by one) (GHSA-wmf6-mvw6-r99q)
+ (reported by @g4lb)
 
 2.23.1 (12-Dec-2026)
 
@@ -109,6 +113,10 @@ No changes since 2.22.0
   for aliases (GHSA-69r6-pqjf-63xx)
  (reported by @gtkrish85)
  (fix by @Support-itecz)
+#844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when building
+  the tree, not only when traversing it; also count root value as the first level
+  (maximum depth was off by one) (GHSA-wmf6-mvw6-r99q)
+ (reported by @g4lb)
 
 2.21.10 (12-Dec-2026)
 
