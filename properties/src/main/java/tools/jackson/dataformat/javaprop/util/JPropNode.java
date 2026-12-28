@@ -2,6 +2,9 @@ package tools.jackson.dataformat.javaprop.util;
 
 import java.util.*;
 
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.exc.StreamConstraintsException;
+
 /**
  * Value in an ordered tree presentation built from an arbitrarily ordered
  * set of flat input values. Since either index- OR name-based access is to
@@ -31,6 +34,35 @@ public class JPropNode
 
     protected boolean _hasContents = false;
 
+    /**
+     * Number of levels that may still be added below this node. Tracked by nodes (and not
+     * code that adds them) so that maximum depth is enforced regardless of how
+     * paths are split.
+     */
+    private final int _maxChildDepth;
+
+    /**
+     * Constructor for root nodes that uses maximum nesting depth of
+     * {@link StreamReadConstraints#defaults()}.
+     */
+    public JPropNode() {
+        this(StreamReadConstraints.defaults().getMaxNestingDepth());
+    }
+
+    // @since 3.1.11
+    JPropNode(int maxChildDepth) {
+        _maxChildDepth = maxChildDepth;
+    }
+
+    private JPropNode _createChild() {
+        if (_maxChildDepth <= 0) {
+            // `JPropNodeBuilder` converts to the standard exception (with actual limit)
+            throw new StreamConstraintsException(
+"Document nesting depth exceeds the maximum allowed (from `StreamReadConstraints.getMaxNestingDepth()`)");
+        }
+        return new JPropNode(_maxChildDepth - 1);
+    }
+
     public JPropNode setValue(String v) {
         // should we care about overwrite?
         _value = v;
@@ -49,7 +81,7 @@ public class JPropNode
         Integer key = Integer.valueOf(index);
         JPropNode n = _byIndex.get(key);
         if (n == null) {
-            n = new JPropNode();
+            n = _createChild();
             _byIndex.put(key, n);
         }
         return n;
@@ -75,7 +107,7 @@ public class JPropNode
                 return old;
             }
         }
-        JPropNode result = new JPropNode();
+        JPropNode result = _createChild();
         _byName.put(name, result);
         return result;
     }
