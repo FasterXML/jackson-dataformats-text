@@ -349,3 +349,9 @@ Dmitry Bufistov (@dmitry-workato)
 * Requested #601: (csv) Reader should allow separating plain `nullValue`
   and quoted value `"nullValue"`
  (2.22.0)
+
+Gal Be (@g4lb)
+
+* Reported #844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when
+  building the tree, not only when traversing it (GHSA-wmf6-mvw6-r99q)
+ (2.21.11)
