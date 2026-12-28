@@ -336,4 +336,33 @@ public class CsvSchemaTest extends ModuleTestBase
             verifyException(e, "known columns: [a]");
         }
     }
+    @Test
+    public void testWithoutColumnsClearsLookup()
+    {
+        CsvSchema original = CsvSchema.builder().addArrayColumn("tags").build()
+                .withHeader().withColumnSeparator('|').withNullValue("NULL");
+        CsvSchema cleared = original.withoutColumns();
+
+        assertEquals(0, cleared.size());
+        assertEquals(-1, cleared.columnIndex("tags"));
+        assertNull(cleared.column("tags"));
+        assertNull(cleared.columnIgnoreCase("TAGS"));
+        assertTrue(cleared.usesHeader());
+        assertEquals('|', cleared.getColumnSeparator());
+        assertArrayEquals(original.getNullValue(), cleared.getNullValue());
+        assertEquals(CsvSchema.ColumnType.ARRAY, original.column("tags").getType());
+    }
+
+    @Test
+    public void testWithoutColumnsAllowsReusingNames()
+    {
+        CsvSchema original = CsvSchema.builder().addArrayColumn("tags").build();
+        CsvSchema cleared = original.withoutColumns();
+
+        assertEquals(0, cleared.sortedBy("tags").size());
+        CsvSchema appended = cleared.withColumnsFrom(CsvSchema.builder()
+                .addColumn("tags").build());
+        assertEquals(1, appended.size());
+        assertEquals(CsvSchema.ColumnType.STRING, appended.column("tags").getType());
+    }
 }
