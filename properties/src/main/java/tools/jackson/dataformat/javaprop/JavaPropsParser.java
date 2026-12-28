@@ -192,7 +192,9 @@ public class JavaPropsParser extends ParserMinimalBase
             if (_closed) {
                 return null;
             }
-            JPropNode root = JPropNodeBuilder.build(_sourceContent, _schema);
+            // NOTE: enforces maximum nesting depth, no need to check during traversal
+            JPropNode root = JPropNodeBuilder.build(_sourceContent, _schema,
+                    streamReadConstraints());
             _streamReadContext = JPropReadContext.create(root);
 
             // 30-Mar-2016, tatu: For debugging can be useful:
@@ -208,7 +210,6 @@ System.err.println("\n>>");
             if (_streamReadContext == null) { // end of content
                 return _updateTokenToNull();
             }
-            streamReadConstraints().validateNestingDepth(_streamReadContext.getNestingDepth());
         }
         // [dataformats-text#636]: validate name/string value lengths
         if (t == JsonToken.PROPERTY_NAME) {

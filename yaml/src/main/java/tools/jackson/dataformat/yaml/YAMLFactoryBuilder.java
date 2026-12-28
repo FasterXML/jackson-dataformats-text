@@ -101,7 +101,8 @@ public class YAMLFactoryBuilder
         _version = base._version;
         _schema  = base._schema;
         _quotingChecker = base._quotingChecker;
-        _loadSettings = base._loadSettings;
+        // [dataformats-text#836]: only explicitly specified settings, not derived ones
+        _loadSettings = base._explicitLoadSettings;
         _dumpSettings = base._dumpSettings;
     }
 

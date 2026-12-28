@@ -19,8 +19,12 @@ jobs:
         path: pr-comment/
         run_id: ${{ github.event.workflow_run.id }}
         github_token: ${{ secrets.GITHUB_TOKEN }}
+        # Builds of older branches (2.19 - 2.23) do not produce coverage comment:
+        # not a failure, just nothing to post
+        if_no_artifact_found: warn
 
     - name: Post coverage comment
+      if: ${{ hashFiles('pr-comment/pr-number.txt') != '' }}
       run: |
         PR_NUMBER=$(cat pr-comment/pr-number.txt)
         COMMENT_BODY=$(cat pr-comment/comment-body.txt)

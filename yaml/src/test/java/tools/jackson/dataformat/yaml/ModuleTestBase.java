@@ -218,4 +218,23 @@ public abstract class ModuleTestBase
        }
        return bytes.toByteArray();
     }
+
+    /**
+     * Helper method that JDK serializes given value, deserializes it back
+     * and verifies that the result is of the same type.
+     */
+    @SuppressWarnings("unchecked")
+    protected <T> T jdkRoundTrip(T value) throws Exception
+    {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(value);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(
+                new ByteArrayInputStream(bytes.toByteArray()))) {
+            Object result = in.readObject();
+            assertEquals(value.getClass(), result.getClass());
+            return (T) result;
+        }
+    }
 }
