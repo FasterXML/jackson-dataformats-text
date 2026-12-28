@@ -302,10 +302,19 @@ public abstract class JPropPathSplitter
             final Deque<Integer> indexes = new ArrayDeque<>();
             indexes.push(Integer.parseInt(indexStr));
             int end = prefix.length();
-            int start;
-            while ((start = _findIndexStart(prefix, end)) >= 0) {
-                indexes.push(Integer.parseInt(prefix.substring(start + _startMarker.length(),
-                        end - _endMarker.length())));
+            int digitsEnd;
+            while (prefix.startsWith(_endMarker, digitsEnd = end - _endMarker.length())) {
+                // must have at least one digit between markers
+                final int start = prefix.lastIndexOf(_startMarker,
+                        digitsEnd - 1 - _startMarker.length());
+                if (start < 0) {
+                    break;
+                }
+                final int index = _asInt(prefix.substring(start + _startMarker.length(), digitsEnd));
+                if (index < 0) { // not a (valid) index
+                    break;
+                }
+                indexes.push(index);
                 end = start;
             }
             parent = _addSegment(parent, prefix.substring(0, end));
@@ -313,32 +322,6 @@ public abstract class JPropPathSplitter
                 parent = parent.addByIndex(index);
             }
             return parent;
-        }
-
-        /**
-         * Helper method that finds start of the index (including start marker) that
-         * ends (including end marker) right before given offset.
-         *
-         * @return Offset of the start marker, if there is an index; -1 if not
-         */
-        private int _findIndexStart(String key, int end)
-        {
-            final int digitsEnd = end - _endMarker.length();
-            if (!key.startsWith(_endMarker, digitsEnd)) {
-                return -1;
-            }
-            // same limit for number of digits as with `_indexMatch`
-            for (int ix = digitsEnd - 1, min = Math.max(0, digitsEnd - 9); ix >= min; --ix) {
-                final char c = key.charAt(ix);
-                if ((c > '9') || (c < '0')) {
-                    return -1;
-                }
-                final int start = ix - _startMarker.length();
-                if (key.startsWith(_startMarker, start)) {
-                    return start;
-                }
-            }
-            return -1;
         }
     }
 

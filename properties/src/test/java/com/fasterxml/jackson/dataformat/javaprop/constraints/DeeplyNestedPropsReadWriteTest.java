@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 
 import com.fasterxml.jackson.core.*;
 import com.fasterxml.jackson.core.exc.StreamConstraintsException;
@@ -188,16 +187,12 @@ public class DeeplyNestedPropsReadWriteTest extends ModuleTestBase
 
         Properties tooDeep = new Properties();
         tooDeep.put("a" + _repeat(".a", maxDepth), "value");
-        for (Executable call : new Executable[] {
-                () -> JPropNodeBuilder.build(tooDeep, schema),
-                () -> JPropNodeBuilder.build(schema, tooDeep)
-        }) {
-            UncheckedIOException e = assertThrows(UncheckedIOException.class, call);
-            assertInstanceOf(StreamConstraintsException.class, e.getCause());
-            assertTrue(e.getCause().getMessage().startsWith(
-                    "Document nesting depth (" + (maxDepth + 1) + ") exceeds the maximum allowed"),
-                    "unexpected exception message: " + e.getCause().getMessage());
-        }
+        // NOTE: this variant delegates to the one called above
+        UncheckedIOException e = assertThrows(UncheckedIOException.class,
+                () -> JPropNodeBuilder.build(schema, tooDeep));
+        assertInstanceOf(StreamConstraintsException.class, e.getCause());
+        verifyException(e.getCause(),
+                "Document nesting depth (" + (maxDepth + 1) + ") exceeds the maximum allowed");
     }
 
     // Used to fail with `StackOverflowError`

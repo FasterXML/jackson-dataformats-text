@@ -55,21 +55,21 @@ public class JPropNodeBuilder
         // is the same as the maximum number of path segments
         final int maxDepth = constraints.getMaxNestingDepth();
         final JPropNode root = new JPropNode(maxDepth);
-        try {
-            JPropPathSplitter splitter = schema.pathSplitter();
-            for (Map.Entry<?,?> entry : content.entrySet()) {
-                // these should be Strings; but due to possible "compromised" properties,
-                // let's play safe, coerce if and as necessary
-                String key = String.valueOf(entry.getKey());
-                String value = String.valueOf(entry.getValue());
+        final JPropPathSplitter splitter = schema.pathSplitter();
+        for (Map.Entry<?,?> entry : content.entrySet()) {
+            // these should be Strings; but due to possible "compromised" properties,
+            // let's play safe, coerce if and as necessary
+            String key = String.valueOf(entry.getKey());
+            String value = String.valueOf(entry.getValue());
 
+            try {
                 splitter.splitAndAdd(root, key, value);
+            } catch (UncheckedIOException e) { // from `JPropNode`, for exceeding maximum depth
+                // to get the standard exception
+                constraints.validateNestingDepth(maxDepth + 1);
+                throw e; // should never get here
             }
-            return root;
-        } catch (UncheckedIOException e) { // from `JPropNode`, for exceeding maximum depth
-            // to get the standard exception
-            constraints.validateNestingDepth(maxDepth + 1);
-            throw e; // should never get here
         }
+        return root;
     }
 }
