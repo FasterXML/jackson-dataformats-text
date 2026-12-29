@@ -127,6 +127,36 @@ public class MergeKeyPrecedenceTest
     }
 
     /**
+     * Chained merges: an Object that overrides an entry of its own merge is replayed with
+     * the overridden name twice, and the Object merging it has to keep the second,
+     * overriding value rather than treat it as a name already taken.
+     */
+    @Test
+    public void testChainedMergeKeysWithOverride() throws Exception
+    {
+        final String YAML = """
+            default: &default
+              host: localhost
+              pool: 5
+            production: &production
+              <<: *default
+              host: db.example.com
+            reporting:
+              <<: *production
+              pool: 1
+            nightly:
+              pool: 2
+              <<: *production
+            """;
+        assertEquals("{\"host\":\"db.example.com\",\"pool\":5}",
+                MAPPER.readTree(YAML).get("production").toString());
+        assertEquals("{\"host\":\"db.example.com\",\"pool\":1}",
+                MAPPER.readTree(YAML).get("reporting").toString());
+        assertEquals("{\"pool\":2,\"host\":\"db.example.com\"}",
+                MAPPER.readTree(YAML).get("nightly").toString());
+    }
+
+    /**
      * A merge inside an anchored Object: the anchor must replay what the Object actually
      * contains, so an alias of it gets the same precedence.
      */

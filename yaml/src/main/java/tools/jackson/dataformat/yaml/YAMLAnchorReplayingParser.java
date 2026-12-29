@@ -48,10 +48,12 @@ public class YAMLAnchorReplayingParser extends YAMLParser
         public static final Scope ARRAY = new Scope(false);
 
         /**
-         * Property names already emitted for this Object, or {@code null} if this
-         * is an Array.
+         * Property names already emitted for this Object, each mapped to the number of
+         * names that preceded it, or {@code null} if this is an Array. The position is
+         * what tells a name the Object defined itself from one that a merge added
+         * (see {@link #mergeNameCounts}).
          */
-        public final Set<String> names;
+        public final Map<String, Integer> names;
 
         /**
          * Whether the next scalar emitted at this level is a property name; always
@@ -60,7 +62,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
         public boolean expectName;
 
         public Scope(boolean isObject) {
-            names = isObject ? new HashSet<>() : null;
+            names = isObject ? new HashMap<>() : null;
             expectName = isObject;
         }
     }
@@ -126,6 +128,17 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      * sequence end which needs to be excluded
      */
     private final ArrayDeque<Integer> mergeStack = new ArrayDeque<>();
+
+    /**
+     * For each entry of {@link #mergeStack}, the number of property names the merging
+     * Object had emitted when that merge started: only those take precedence over the
+     * merged entries. Names added by the merge itself must not, since a merged Object
+     * may repeat a name to override an entry of its own merge, and that override is
+     * emitted second.
+     *
+     * @since 3.4
+     */
+    private final ArrayDeque<Integer> mergeNameCounts = new ArrayDeque<>();
 
     /**
      * Collects nested anchor definitions
@@ -312,6 +325,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
             if (!mergeStack.isEmpty()) {
                 if (mergeStack.peek() > globalDepth) {
                     mergeStack.pop();
+                    mergeNameCounts.pop();
                     return null;
                 }
             }
@@ -327,15 +341,19 @@ public class YAMLAnchorReplayingParser extends YAMLParser
         // Merge key precedence: an entry taken from the merged Object must not replace
         // one the merging Object defines itself, no matter where `<<` sits in it.
         // Entries defined after `<<` win by being emitted later; entries defined before
-        // it are protected here.
+        // it are protected here, which is why only names emitted before this merge
+        // started count -- a name the merge itself brought in may well come a second
+        // time, as the merged Object's own override of what it merged.
         if (!mergeStack.isEmpty()
                 && (event instanceof ScalarEvent scalar)
                 && (globalDepth == mergeStack.peek())) {
             Scope scope = scopeStack.peek();
-            if ((scope != null) && scope.expectName
-                    && scope.names.contains(scalar.getValue())) {
-                skippingMergedEntry = true; // and drop its value as well
-                return null;
+            if ((scope != null) && scope.expectName) {
+                Integer position = scope.names.get(scalar.getValue());
+                if ((position != null) && (position < mergeNameCounts.peek())) {
+                    skippingMergedEntry = true; // and drop its value as well
+                    return null;
+                }
             }
         }
         return event;
@@ -359,7 +377,7 @@ public class YAMLAnchorReplayingParser extends YAMLParser
         } else if (event instanceof ScalarEvent scalar) {
             Scope scope = scopeStack.peek();
             if ((scope != null) && scope.expectName) {
-                scope.names.add(scalar.getValue());
+                scope.names.putIfAbsent(scalar.getValue(), scope.names.size());
                 scope.expectName = false;
             } else {
                 valueEmitted();
@@ -499,6 +517,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                         //   and merge nesting then share one limit.
                         streamReadConstraints().validateNestingDepth(globalDepth);
                         mergeStack.push(globalDepth);
+                        Scope scope = scopeStack.peek();
+                        mergeNameCounts.push(((scope == null) || (scope.names == null))
+                                ? 0 : scope.names.size());
                         // and then continue with the first event of the merged map
                         continue;
                     }
