@@ -158,8 +158,7 @@ No changes since 3.2.1
   (`maxEvents`, `maxRefs`, `maxReplayedEvents`) via
   `YAMLAnchorReplayingFactory.builder()`
 #844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when building
-  the tree, not only when traversing it; also count root value as the first level
-  (maximum depth was off by one) (GHSA-wmf6-mvw6-r99q)
+  the tree, not only when traversing it [CVE-2026-161182]
  (reported by @g4lb)
 
 3.1.10 (13-Dec-2026)
