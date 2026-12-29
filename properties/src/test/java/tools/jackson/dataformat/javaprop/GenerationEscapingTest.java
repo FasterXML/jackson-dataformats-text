@@ -57,6 +57,33 @@ System.err.println("-> "+sw);
         assertEquals("key=multi\\nline\n", MAPPER.writeValueAsString(input));
     }
 
+    // Space right after the key/value separator is skipped by `Properties.load()`,
+    // so a value starting with one has to be escaped to read back unchanged
+    @Test
+    public void testValueWithLeadingSpace() throws Exception
+    {
+        Map<String,String> input = new LinkedHashMap<>();
+        input.put("a", " leading");
+        input.put("b", "  two");
+        input.put("c", "trailing  ");
+
+        String props = MAPPER.writeValueAsString(input);
+        assertEquals("a=\\ leading\n"
+                +"b=\\  two\n"
+                +"c=trailing  \n", props);
+        assertEquals(input, MAPPER.readerFor(Map.class).readValue(props));
+    }
+
+    @Test
+    public void testValueOfOnlySpaces() throws Exception
+    {
+        Map<String,String> input = Collections.singletonMap("key", "   ");
+
+        String props = MAPPER.writeValueAsString(input);
+        assertEquals("key=\\   \n", props);
+        assertEquals(input, MAPPER.readerFor(Map.class).readValue(props));
+    }
+
     // [dataformats-text#798]: path separator escape char (added for #169) must be
     // applied when writing too, so that output reads back with the same structure
     @Test
