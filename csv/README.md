@@ -219,6 +219,12 @@ ObjectReader r = mapper.readerFor(Pojo.class).with(schema);
 Pojo value = r.readValue(csvInput);
 ```
 
+Column separator may also have more than one character (since 3.4):
+
+```java
+schema = schema.withColumnSeparator("[|]");
+```
+
 For a full description of all configurability, please see [CsvSchema](../../../wiki/CsvSchema).
 
 # Documentation

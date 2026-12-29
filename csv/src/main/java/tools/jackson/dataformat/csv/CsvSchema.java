@@ -26,8 +26,9 @@ import tools.jackson.core.FormatSchema;
  * <li>{@code quoteChar} (char) [default: double-quote ('")]: character used for quoting values
  *   that contain quote characters or linefeeds.
  *  </li>
- * <li>{@code columnSeparator} (char) [default: comma (',')]: character used to separate values.
- *     Other commonly used values include tab ('\t') and pipe ('|')
+ * <li>{@code columnSeparator} (String) [default: comma (",")]: character, or (since 3.4) sequence of
+ *     characters, used to separate values.
+ *     Other commonly used values include tab ("\t") and pipe ("|")
  *  </li>
  * <li>{@code arrayElementSeparator} (String) [default: semicolon (";")]: string used to separate array elements.
  *  </li>
@@ -403,7 +404,18 @@ public class CsvSchema
          */
         protected int _encodingFeatures = DEFAULT_ENCODING_FEATURES;
         
+        /**
+         * First (and usually only) character of the column separator.
+         */
         protected char _columnSeparator = DEFAULT_COLUMN_SEPARATOR;
+
+        /**
+         * Full column separator, if it has more than one character; {@code null}
+         * if {@link #_columnSeparator} is all there is.
+         *
+         * @since 3.4
+         */
+        protected String _multiCharColumnSeparator;
 
         protected String _arrayElementSeparator = DEFAULT_ARRAY_ELEMENT_SEPARATOR;
 
@@ -446,6 +458,8 @@ public class CsvSchema
             }
             _encodingFeatures = src._features;
             _columnSeparator = src._columnSeparator;
+            final String sep = src.getColumnSeparatorString();
+            _multiCharColumnSeparator = (sep.length() == 1) ? null : sep;
             _arrayElementSeparator = src._arrayElementSeparator;
             _quoteChar = src._quoteChar;
             _escapeChar = src._escapeChar;
@@ -868,6 +882,24 @@ public class CsvSchema
          */
         public Builder setColumnSeparator(char c) {
             _columnSeparator = c;
+            _multiCharColumnSeparator = null;
+            return this;
+        }
+
+        /**
+         * Method for specifying separator, of one or more characters, used to
+         * separate column values; see {@link CsvSchema#withColumnSeparator(String)}
+         * for details.
+         * Default is comma (",").
+         *
+         * @param sep Column separator to use; must not be {@code null} or empty
+         *
+         * @since 3.4
+         */
+        public Builder setColumnSeparator(String sep) {
+            _validColumnSeparator(sep);
+            _columnSeparator = sep.charAt(0);
+            _multiCharColumnSeparator = (sep.length() == 1) ? null : sep;
             return this;
         }
 
@@ -972,6 +1004,9 @@ public class CsvSchema
                     _columnSeparator, _quoteChar, _escapeChar,
                     _lineSeparator, _arrayElementSeparator,
                     _nullValue, _anyPropertyName);
+            if (_multiCharColumnSeparator != null) {
+                schema = schema.withColumnSeparator(_multiCharColumnSeparator);
+            }
             // Non-positive value (not settable via `setMaxColumns()`) means "default",
             // same as with `CsvSchema.getMaxColumns()`
             return ((_maxColumns == DEFAULT_MAX_COLUMNS) || (_maxColumns < 1))
@@ -1042,7 +1077,19 @@ public class CsvSchema
      */
     protected final int _features;
 
+    /**
+     * First (and usually only) character of the column separator.
+     */
     protected final char _columnSeparator;
+
+    /**
+     * Full column separator, including the first character.
+     * Note that this is {@code null} for instances deserialized from a schema written
+     * by a pre-3.4 version, so {@link #getColumnSeparatorString()} should be used for access.
+     *
+     * @since 3.4
+     */
+    protected final String _columnSeparatorString;
 
     protected final String _arrayElementSeparator;
     
@@ -1097,6 +1144,7 @@ public class CsvSchema
         _columns = columns;
         _features = features;
         _columnSeparator = columnSeparator;
+        _columnSeparatorString = String.valueOf(columnSeparator);
         _arrayElementSeparator = arrayElementSeparator;
         _quoteChar = quoteChar;
         _escapeChar = escapeChar;
@@ -1130,17 +1178,21 @@ public class CsvSchema
             char[] nullValue,
             Map<String,Column> columnsByName, String anyPropertyName)
     {
-        this(columns, features, columnSeparator, quoteChar, escapeChar,
+        this(columns, features, String.valueOf(columnSeparator), quoteChar, escapeChar,
                 lineSeparator, arrayElementSeparator, nullValue,
                 columnsByName, anyPropertyName, DEFAULT_MAX_COLUMNS);
     }
 
     /**
-     * Copy constructor used for creating variants using
-     * <code>withXxx()</code> methods.
+     * @deprecated Since 3.4 use variant that takes {@code columnSeparator} as
+     *   {@code String}.
+     *   Note that subclasses that use this constructor to implement
+     *   {@code withXxx()} methods lose all but the first character of a separator
+     *   set with {@link #withColumnSeparator(String)}.
      *
      * @since 3.1.10
      */
+    @Deprecated // since 3.4
     protected CsvSchema(Column[] columns, int features,
             char columnSeparator, int quoteChar, int escapeChar,
             char[] lineSeparator, String arrayElementSeparator,
@@ -1148,9 +1200,28 @@ public class CsvSchema
             Map<String,Column> columnsByName, String anyPropertyName,
             int maxColumns)
     {
+        this(columns, features, String.valueOf(columnSeparator), quoteChar, escapeChar,
+                lineSeparator, arrayElementSeparator, nullValue,
+                columnsByName, anyPropertyName, maxColumns);
+    }
+
+    /**
+     * Copy constructor used for creating variants using
+     * <code>withXxx()</code> methods.
+     *
+     * @since 3.4
+     */
+    protected CsvSchema(Column[] columns, int features,
+            String columnSeparator, int quoteChar, int escapeChar,
+            char[] lineSeparator, String arrayElementSeparator,
+            char[] nullValue,
+            Map<String,Column> columnsByName, String anyPropertyName,
+            int maxColumns)
+    {
         _columns = columns;
         _features = features;
-        _columnSeparator = columnSeparator;
+        _columnSeparatorString = _validColumnSeparator(columnSeparator);
+        _columnSeparator = columnSeparator.charAt(0);
         _quoteChar = quoteChar;
         _escapeChar = escapeChar;
         _lineSeparator = lineSeparator;
@@ -1170,6 +1241,7 @@ public class CsvSchema
         _columns = _link(columns);
         _features = base._features;
         _columnSeparator = base._columnSeparator;
+        _columnSeparatorString = base.getColumnSeparatorString();
         _quoteChar = base._quoteChar;
         _escapeChar = base._escapeChar;
         _lineSeparator = base._lineSeparator;
@@ -1198,6 +1270,7 @@ public class CsvSchema
         _columns = base._columns;
         _features = features;
         _columnSeparator = base._columnSeparator;
+        _columnSeparatorString = base.getColumnSeparatorString();
         _quoteChar = base._quoteChar;
         _escapeChar = base._escapeChar;
         _lineSeparator = base._lineSeparator;
@@ -1384,8 +1457,29 @@ public class CsvSchema
         return (newFeatures == _features) ? this : new CsvSchema(this, newFeatures);
     }
 
+    /**
+     * Mutant factory method for constructing a schema that uses given character
+     * as the column separator.
+     */
     public CsvSchema withColumnSeparator(char sep) {
-        return (_columnSeparator == sep) ? this :
+        return withColumnSeparator(String.valueOf(sep));
+    }
+
+    /**
+     * Mutant factory method for constructing a schema that uses given String,
+     * of one or more characters, as the column separator: for example {@code "||"}
+     * or {@code "[|]"}.
+     *<p>
+     * When reading, only the full separator separates columns: a partial match is
+     * regular content. When writing, values that contain the first character of
+     * the separator are quoted (if quoting is enabled).
+     *
+     * @param sep Column separator to use; must not be {@code null} or empty
+     *
+     * @since 3.4
+     */
+    public CsvSchema withColumnSeparator(String sep) {
+        return getColumnSeparatorString().equals(sep) ? this :
             new CsvSchema(_columns, _features,
                     sep, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
                     _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
@@ -1394,28 +1488,28 @@ public class CsvSchema
     public CsvSchema withQuoteChar(char c) {
         return (_quoteChar == c) ? this :
             new CsvSchema(_columns, _features,
-                    _columnSeparator, c, _escapeChar, _lineSeparator,_arrayElementSeparator,
+                    getColumnSeparatorString(), c, _escapeChar, _lineSeparator,_arrayElementSeparator,
                     _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withoutQuoteChar() {
         return (_quoteChar == -1) ? this :
             new CsvSchema(_columns, _features,
-                    _columnSeparator, -1, _escapeChar, _lineSeparator, _arrayElementSeparator,
+                    getColumnSeparatorString(), -1, _escapeChar, _lineSeparator, _arrayElementSeparator,
                     _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withEscapeChar(char c) {
         return (_escapeChar == c) ? this
                 : new CsvSchema(_columns, _features,
-                        _columnSeparator, _quoteChar, c, _lineSeparator, _arrayElementSeparator,
+                        getColumnSeparatorString(), _quoteChar, c, _lineSeparator, _arrayElementSeparator,
                         _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
     public CsvSchema withoutEscapeChar() {
         return (_escapeChar == -1) ? this
                 : new CsvSchema(_columns, _features,
-                        _columnSeparator, _quoteChar, -1, _lineSeparator, _arrayElementSeparator,
+                        getColumnSeparatorString(), _quoteChar, -1, _lineSeparator, _arrayElementSeparator,
                         _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
@@ -1425,7 +1519,7 @@ public class CsvSchema
     public CsvSchema withArrayElementSeparator(String separator) {
         String sep = separator == null ? "" : separator;
         return (_arrayElementSeparator.equals(sep)) ? this : new CsvSchema(_columns, _features,
-            _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, separator,
+            getColumnSeparatorString(), _quoteChar, _escapeChar, _lineSeparator, separator,
             _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
@@ -1436,13 +1530,13 @@ public class CsvSchema
     public CsvSchema withoutArrayElementSeparator() {
         return (_arrayElementSeparator.isEmpty()) ? this
                 : new CsvSchema(_columns, _features,
-                        _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, "",
+                        getColumnSeparatorString(), _quoteChar, _escapeChar, _lineSeparator, "",
                         _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
     
     public CsvSchema withLineSeparator(String sep) {
         return new CsvSchema(_columns, _features,
-                _columnSeparator, _quoteChar, _escapeChar, sep.toCharArray(),
+                getColumnSeparatorString(), _quoteChar, _escapeChar, sep.toCharArray(),
                 _arrayElementSeparator, _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
@@ -1451,7 +1545,7 @@ public class CsvSchema
      */
     public CsvSchema withNullValue(String nvl) {
         return new CsvSchema(_columns, _features,
-                _columnSeparator, _quoteChar, _escapeChar, _lineSeparator,
+                getColumnSeparatorString(), _quoteChar, _escapeChar, _lineSeparator,
                 _arrayElementSeparator,
                 (nvl == null) ? null : nvl.toCharArray(),
                 _columnsByName, _anyPropertyName, _maxColumns);
@@ -1459,7 +1553,7 @@ public class CsvSchema
 
     public CsvSchema withoutColumns() {
         return new CsvSchema(NO_COLUMNS, _features,
-                _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
+                getColumnSeparatorString(), _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
                 _nullValue, _columnsByName, _anyPropertyName, _maxColumns);
     }
 
@@ -1569,7 +1663,7 @@ public class CsvSchema
      */
     public CsvSchema withAnyPropertyName(String name) {
         return new CsvSchema(_columns, _features,
-                _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
+                getColumnSeparatorString(), _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
                 _nullValue, _columnsByName, name, _maxColumns);
     }
 
@@ -1600,7 +1694,7 @@ public class CsvSchema
         }
         return (max == _maxColumns) ? this :
             new CsvSchema(_columns, _features,
-                    _columnSeparator, _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
+                    getColumnSeparatorString(), _quoteChar, _escapeChar, _lineSeparator, _arrayElementSeparator,
                     _nullValue, _columnsByName, _anyPropertyName, max);
     }
     
@@ -1678,7 +1772,28 @@ public class CsvSchema
     public boolean allowsComments() { return (_features & ENCODING_FEATURE_ALLOW_COMMENTS) != 0; }
     public boolean strictHeaders() { return (_features & ENCODING_FEATURE_STRICT_HEADERS) != 0; }
 
+    /**
+     * @return First character of the column separator
+     *
+     * @deprecated Since 3.4 use {@link #getColumnSeparatorString()} instead: separator
+     *   may have more than one character
+     */
+    @Deprecated // since 3.4
     public char getColumnSeparator() { return _columnSeparator; }
+
+    /**
+     * @return Full column separator, of one or more characters
+     *   (see {@link #withColumnSeparator(String)}).
+     *
+     * @since 3.4
+     */
+    public String getColumnSeparatorString() {
+        // `null` only if deserialized from a schema written by a pre-3.4 version,
+        // where separator was always a single character
+        return (_columnSeparatorString == null)
+                ? String.valueOf(_columnSeparator) : _columnSeparatorString;
+    }
+
     public String getArrayElementSeparator() { return _arrayElementSeparator; }
     public int getQuoteChar() { return _quoteChar; }
     public int getEscapeChar() { return _escapeChar; }
@@ -1910,6 +2025,7 @@ public class CsvSchema
         sb.append(", header? ").append(usesHeader());
         sb.append(", skipFirst? ").append(skipsFirstDataRow());
         sb.append(", comments? ").append(allowsComments());
+        sb.append(", columnSeparator='").append(getColumnSeparatorString()).append("'");
         sb.append(", maxColumns=").append(getMaxColumns());
         sb.append(", any-properties? ");
         String anyProp = getAnyPropertyName();
@@ -1928,6 +2044,14 @@ public class CsvSchema
     /* Helper methods
     /**********************************************************************
      */
+
+    // @since 3.4
+    private static String _validColumnSeparator(String sep) {
+        if (sep == null || sep.isEmpty()) {
+            throw new IllegalArgumentException("Column separator must not be null or empty");
+        }
+        return sep;
+    }
 
     protected static String _validArrayElementSeparator(String sep) {
         if (sep == null || sep.isEmpty()) {

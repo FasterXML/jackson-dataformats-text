@@ -332,7 +332,7 @@ public class CsvSchemaMaxColumnsTest extends ModuleTestBase
     }
 
     // Emulates the state of a CsvSchema deserialized from pre-3.1.10 bytes
-    @SuppressWarnings("serial")
+    @SuppressWarnings({ "serial", "deprecation" })
     static class LegacySchema extends CsvSchema {
         LegacySchema() {
             super(new Column[0], 0,
