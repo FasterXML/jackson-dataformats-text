@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
 import tools.jackson.core.JsonToken;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.MappingIterator;
 import tools.jackson.dataformat.csv.*;
 
@@ -28,6 +29,21 @@ public class ParserWithHeaderTest extends ModuleTestBase
      */
 
     private final CsvMapper MAPPER = mapperForCsv();
+
+    @Test
+    public void testHeaderAfterRemovingColumns() throws Exception
+    {
+        CsvSchema original = CsvSchema.builder().addArrayColumn("tags").build().withHeader();
+        String csv = "tags\na;b\n";
+        JsonNode row = MAPPER.readerFor(JsonNode.class).with(original.withoutColumns())
+                .readValue(csv);
+        assertTrue(row.get("tags").isString());
+        assertEquals("a;b", row.get("tags").stringValue());
+
+        row = MAPPER.readerFor(JsonNode.class).with(original).readValue(csv);
+        assertTrue(row.get("tags").isArray());
+        assertEquals(2, row.get("tags").size());
+    }
 
     @Test
     public void testSimpleHeader() throws Exception
