@@ -622,7 +622,11 @@ public class CsvEncoder
             return;
         }
         if (_cfgQuoteCharacter < 0) { // quoting disabled
-            writeRaw(value);
+            if (_cfgEscapeCharacter > 0) {
+                _writeEscapedUnquoted(value, (char) _cfgEscapeCharacter);
+            } else {
+                writeRaw(value);
+            }
             return;
         }
         if (_needsQuotesWithoutContentScan(value, len, _nextColumnToWrite)) {
@@ -672,7 +676,11 @@ public class CsvEncoder
             return;
         }
         if (_cfgQuoteCharacter < 0) { // quoting disabled
-            writeRaw(ch, offset, len);
+            if (_cfgEscapeCharacter > 0) {
+                _writeEscapedUnquoted(new String(ch, offset, len), (char) _cfgEscapeCharacter);
+            } else {
+                writeRaw(ch, offset, len);
+            }
             return;
         }
         if (_needsQuotesWithoutContentScan(ch, offset, len, _nextColumnToWrite)) {
@@ -1094,6 +1102,57 @@ public class CsvEncoder
             _flushBuffer();
         }
         _outputBuffer[_outputTail++] = q;
+    }
+
+    /**
+     * Called instead of {@link #writeRaw(String)} when quoting is disabled
+     * ({@link CsvSchema.Builder#disableQuoteChar()}) but an escape character
+     * is configured: characters that would otherwise end the value (column
+     * separator) or the row ({@code \r}, {@code \n}), the escape character
+     * itself, a leading {@code #} that would make the row a comment, and
+     * anything the active escape table covers are written escaped, the form
+     * {@code CsvParser} reads back within an unquoted value.
+     *
+     * @since 3.4
+     */
+    protected void _writeEscapedUnquoted(String text, char esc) throws JacksonException
+    {
+        final int[] escCodes = _outputEscapes;
+        final int escLen = escCodes.length;
+        final int len = text.length();
+
+        for (int i = 0; i < len; ++i) {
+            final char c = text.charAt(i);
+            if (c < escLen) {
+                final int escCode = escCodes[c];
+                if (escCode != 0) {
+                    _appendCharacterEscape(c, escCode);
+                    continue; // for
+                }
+            }
+            if (c == '\n') {
+                _appendCharacterEscape(c, 'n');
+                continue; // for
+            }
+            if (c == '\r') {
+                _appendCharacterEscape(c, 'r');
+                continue; // for
+            }
+            // [dataformats-text#778]: leading `#` of a row would be read back as
+            // a comment; same check as in `_needsQuotesWithoutContentScan()`
+            if ((c == _cfgColumnSeparator) || (c == esc)
+                    || ((c == '#') && (i == 0) && _cfgAllowsComments
+                            && (_nextColumnToWrite == 0))) {
+                if (_outputTail >= _outputEnd) {
+                    _flushBuffer();
+                }
+                _outputBuffer[_outputTail++] = esc;
+            }
+            if (_outputTail >= _outputEnd) {
+                _flushBuffer();
+            }
+            _outputBuffer[_outputTail++] = c;
+        }
     }
 
     public void _writeQuotedAndEscaped(String text, char esc) throws JacksonException

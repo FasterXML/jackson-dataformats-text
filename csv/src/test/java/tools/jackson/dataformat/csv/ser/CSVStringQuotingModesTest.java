@@ -97,6 +97,73 @@ public class CSVStringQuotingModesTest extends ModuleTestBase
     }
 
     @Test
+    public void testQuotingDisabledWithEscapeChar() throws Exception {
+        CsvSchema noQuotes = SCHEMA.withoutQuoteChar().withEscapeChar('\\');
+        assertEquals("id,a\\,b\n", _write(MAPPER, noQuotes, "a,b"));
+        assertEquals("id,a\\nb\n", _write(MAPPER, noQuotes, "a\nb"));
+        assertEquals("id,a\\rb\n", _write(MAPPER, noQuotes, "a\rb"));
+        assertEquals("id,a\\\\b\n", _write(MAPPER, noQuotes, "a\\b"));
+        assertEquals("id,abc\n", _write(MAPPER, noQuotes, "abc"));
+        // and the separator is escaped past the output buffer boundary too
+        assertEquals("id," + _repeat('z', 1200) + "\\," + _repeat('z', 1300) + "\n",
+                _write(MAPPER, noQuotes, HUGE_COMMA));
+        // all of which the parser reads back as the value written
+        assertEquals("a,b", _readValue(MAPPER, noQuotes, _write(MAPPER, noQuotes, "a,b")));
+        assertEquals("a\nb", _readValue(MAPPER, noQuotes, _write(MAPPER, noQuotes, "a\nb")));
+        assertEquals("a\\b", _readValue(MAPPER, noQuotes, _write(MAPPER, noQuotes, "a\\b")));
+    }
+
+    @Test
+    public void testQuotingDisabledWithEscapeCharForHeader() throws Exception {
+        CsvSchema noQuotes = CsvSchema.builder()
+                .addColumn("id").addColumn("a,b")
+                .setUseHeader(true)
+                .disableQuoteChar()
+                .setEscapeChar('\\')
+                .build();
+        StringWriter sw = new StringWriter();
+        try (JsonGenerator g = MAPPER.writer(noQuotes).createGenerator(sw)) {
+            g.writeStartObject();
+            g.writeName("id");
+            g.writeString("id");
+            g.writeName("a,b");
+            g.writeString("x");
+            g.writeEndObject();
+        }
+        assertEquals("id,a\\,b\nid,x\n", sw.toString());
+    }
+
+    // [dataformats-text#778]: with comments enabled, a row that starts with an
+    // unescaped `#` is read back as a comment and silently dropped
+    @Test
+    public void testQuotingDisabledWithEscapeCharAndComments() throws Exception {
+        final CsvSchema schema = CsvSchema.builder()
+                .addColumn("#tag").addColumn("name")
+                .setUseHeader(true)
+                .setAllowComments(true)
+                .disableQuoteChar()
+                .setEscapeChar('\\')
+                .build();
+        final List<Map<String, String>> rows = List.of(
+                Map.of("#tag", "#1001", "name", "#first"),
+                Map.of("#tag", "a#b", "name", "second"));
+
+        // only the first character of a row needs escaping
+        final String csv = MAPPER.writer(schema).writeValueAsString(rows);
+        assertEquals("\\#tag,name\n\\#1001,#first\na#b,second\n", csv);
+        try (MappingIterator<Map<String, String>> it = MAPPER.readerFor(
+                new TypeReference<Map<String, String>>() { })
+                .with(schema).readValues(csv)) {
+            assertEquals(rows, it.readAll());
+        }
+
+        // and with comments not enabled, `#` is not special
+        assertEquals("#1001,#first\n",
+                MAPPER.writer(schema.withoutComments().withoutHeader())
+                    .writeValueAsString(rows.get(0)));
+    }
+
+    @Test
     public void testAlwaysQuote() throws Exception {
         CsvMapper always = CsvMapper.builder()
                 .enable(CsvWriteFeature.ALWAYS_QUOTE_STRINGS).build();
@@ -156,6 +223,7 @@ public class CSVStringQuotingModesTest extends ModuleTestBase
         schemaVariants.add(s -> s.withEscapeChar('\\'));
         schemaVariants.add(s -> s.withEscapeChar('\\').withComments());
         schemaVariants.add(CsvSchema::withoutQuoteChar);
+        schemaVariants.add(s -> s.withoutQuoteChar().withEscapeChar('\\'));
 
         int count = 0;
         int skipped = 0;
