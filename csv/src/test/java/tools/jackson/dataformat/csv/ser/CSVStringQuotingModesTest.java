@@ -133,6 +133,36 @@ public class CSVStringQuotingModesTest extends ModuleTestBase
         assertEquals("id,a\\,b\nid,x\n", sw.toString());
     }
 
+    // [dataformats-text#778]: with comments enabled, a row that starts with an
+    // unescaped `#` is read back as a comment and silently dropped
+    @Test
+    public void testQuotingDisabledWithEscapeCharAndComments() throws Exception {
+        final CsvSchema schema = CsvSchema.builder()
+                .addColumn("#tag").addColumn("name")
+                .setUseHeader(true)
+                .setAllowComments(true)
+                .disableQuoteChar()
+                .setEscapeChar('\\')
+                .build();
+        final List<Map<String, String>> rows = List.of(
+                Map.of("#tag", "#1001", "name", "#first"),
+                Map.of("#tag", "a#b", "name", "second"));
+
+        // only the first character of a row needs escaping
+        final String csv = MAPPER.writer(schema).writeValueAsString(rows);
+        assertEquals("\\#tag,name\n\\#1001,#first\na#b,second\n", csv);
+        try (MappingIterator<Map<String, String>> it = MAPPER.readerFor(
+                new TypeReference<Map<String, String>>() { })
+                .with(schema).readValues(csv)) {
+            assertEquals(rows, it.readAll());
+        }
+
+        // and with comments not enabled, `#` is not special
+        assertEquals("#1001,#first\n",
+                MAPPER.writer(schema.withoutComments().withoutHeader())
+                    .writeValueAsString(rows.get(0)));
+    }
+
     @Test
     public void testAlwaysQuote() throws Exception {
         CsvMapper always = CsvMapper.builder()

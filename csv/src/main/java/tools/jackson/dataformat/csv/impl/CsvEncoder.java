@@ -1109,8 +1109,9 @@ public class CsvEncoder
      * ({@link CsvSchema.Builder#disableQuoteChar()}) but an escape character
      * is configured: characters that would otherwise end the value (column
      * separator) or the row ({@code \r}, {@code \n}), the escape character
-     * itself, and anything the active escape table covers are written escaped,
-     * the form {@code CsvParser} reads back within an unquoted value.
+     * itself, a leading {@code #} that would make the row a comment, and
+     * anything the active escape table covers are written escaped, the form
+     * {@code CsvParser} reads back within an unquoted value.
      *
      * @since 3.4
      */
@@ -1137,7 +1138,11 @@ public class CsvEncoder
                 _appendCharacterEscape(c, 'r');
                 continue; // for
             }
-            if ((c == _cfgColumnSeparator) || (c == esc)) {
+            // [dataformats-text#778]: leading `#` of a row would be read back as
+            // a comment; same check as in `_needsQuotesWithoutContentScan()`
+            if ((c == _cfgColumnSeparator) || (c == esc)
+                    || ((c == '#') && (i == 0) && _cfgAllowsComments
+                            && (_nextColumnToWrite == 0))) {
                 if (_outputTail >= _outputEnd) {
                     _flushBuffer();
                 }
