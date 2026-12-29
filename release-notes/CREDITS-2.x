@@ -353,5 +353,5 @@ Dmitry Bufistov (@dmitry-workato)
 Gal Be (@g4lb)
 
 * Reported #844: (properties) Enforce `StreamReadConstraints.maxNestingDepth()` when
-  building the tree, not only when traversing it (GHSA-wmf6-mvw6-r99q)
+  building the tree, not only when traversing it [CVE-2026-161182]
  (2.21.11)
