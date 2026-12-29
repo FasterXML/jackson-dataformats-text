@@ -35,6 +35,39 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     }
 
     /**
+     * State of one Object or Array that has been started, but not yet ended, in the
+     * event stream handed to the caller; needed to apply merge key precedence
+     * (see {@link #filterEvent}).
+     *
+     * @since 3.4
+     */
+    private static class Scope {
+        /**
+         * Shared by all Arrays: their state never changes.
+         */
+        public static final Scope ARRAY = new Scope(false);
+
+        /**
+         * Property names already emitted for this Object, each mapped to the number of
+         * names that preceded it, or {@code null} if this is an Array. The position is
+         * what tells a name the Object defined itself from one that a merge added
+         * (see {@link #mergeNameCounts}).
+         */
+        public final Map<String, Integer> names;
+
+        /**
+         * Whether the next scalar emitted at this level is a property name; always
+         * {@code false} for an Array.
+         */
+        public boolean expectName;
+
+        public Scope(boolean isObject) {
+            names = isObject ? new HashMap<>() : null;
+            expectName = isObject;
+        }
+    }
+
+    /**
      *  the maximum number of events that can be replayed
      *<p>
      * Since 3.1.11 this is the default: limit can be changed with
@@ -97,6 +130,17 @@ public class YAMLAnchorReplayingParser extends YAMLParser
     private final ArrayDeque<Integer> mergeStack = new ArrayDeque<>();
 
     /**
+     * For each entry of {@link #mergeStack}, the number of property names the merging
+     * Object had emitted when that merge started: only those take precedence over the
+     * merged entries. Names added by the merge itself must not, since a merged Object
+     * may repeat a name to override an entry of its own merge, and that override is
+     * emitted second.
+     *
+     * @since 3.4
+     */
+    private final ArrayDeque<Integer> mergeNameCounts = new ArrayDeque<>();
+
+    /**
      * Collects nested anchor definitions
      */
     private final ArrayDeque<AnchorContext> tokenStack = new ArrayDeque<>();
@@ -115,6 +159,23 @@ public class YAMLAnchorReplayingParser extends YAMLParser
      * keeps track of the global depth of nested collections
      */
     private int globalDepth = 0;
+
+    /**
+     * Objects and Arrays started but not yet ended in the event stream handed to the
+     * caller, innermost first. The Object of a merge key is inlined, so its entries
+     * appear here as entries of the Object that merges it.
+     *
+     * @since 3.4
+     */
+    private final ArrayDeque<Scope> scopeStack = new ArrayDeque<>();
+
+    /**
+     * Whether an entry of a merged Object is being dropped: set when its name is
+     * dropped, cleared once its value is complete.
+     *
+     * @since 3.4
+     */
+    private boolean skippingMergedEntry;
 
     /**
      * total number of events added by replaying aliases so far, in the current document
@@ -264,11 +325,77 @@ public class YAMLAnchorReplayingParser extends YAMLParser
             if (!mergeStack.isEmpty()) {
                 if (mergeStack.peek() > globalDepth) {
                     mergeStack.pop();
+                    mergeNameCounts.pop();
+                    return null;
+                }
+            }
+        }
+        if (skippingMergedEntry) {
+            // Value is complete once depth is back at that of the merged entries:
+            // at once for a scalar, at the matching end event for an Object or Array
+            if (globalDepth == mergeStack.peek()) {
+                skippingMergedEntry = false;
+            }
+            return null;
+        }
+        // Merge key precedence: an entry taken from the merged Object must not replace
+        // one the merging Object defines itself, no matter where `<<` sits in it.
+        // Entries defined after `<<` win by being emitted later; entries defined before
+        // it are protected here, which is why only names emitted before this merge
+        // started count -- a name the merge itself brought in may well come a second
+        // time, as the merged Object's own override of what it merged.
+        if (!mergeStack.isEmpty()
+                && (event instanceof ScalarEvent scalar)
+                && (globalDepth == mergeStack.peek())) {
+            Scope scope = scopeStack.peek();
+            if ((scope != null) && scope.expectName) {
+                Integer position = scope.names.get(scalar.getValue());
+                if ((position != null) && (position < mergeNameCounts.peek())) {
+                    skippingMergedEntry = true; // and drop its value as well
                     return null;
                 }
             }
         }
         return event;
+    }
+
+    /**
+     * Keeps {@link #scopeStack} in step with the events handed to the caller: the
+     * property names of each open Object are what merge key precedence is decided on
+     * (see {@link #filterEvent}).
+     *
+     * @since 3.4
+     */
+    private void trackEmitted(Event event) {
+        if (event instanceof MappingStartEvent) {
+            scopeStack.push(new Scope(true));
+        } else if (event instanceof SequenceStartEvent) {
+            scopeStack.push(Scope.ARRAY);
+        } else if (event instanceof CollectionEndEvent) {
+            scopeStack.poll();
+            valueEmitted();
+        } else if (event instanceof ScalarEvent scalar) {
+            Scope scope = scopeStack.peek();
+            if ((scope != null) && scope.expectName) {
+                scope.names.putIfAbsent(scalar.getValue(), scope.names.size());
+                scope.expectName = false;
+            } else {
+                valueEmitted();
+            }
+        }
+    }
+
+    /**
+     * Called once a value is complete: the enclosing Object, if any, expects a property
+     * name next.
+     *
+     * @since 3.4
+     */
+    private void valueEmitted() {
+        Scope scope = scopeStack.peek();
+        if ((scope != null) && (scope.names != null)) {
+            scope.expectName = true;
+        }
     }
 
     protected void recordEvent(Event event) {
@@ -292,7 +419,13 @@ public class YAMLAnchorReplayingParser extends YAMLParser
 
     @Override
     protected Event nextEvent() {
-        return nextEvent(true);
+        // Only events returned from here are handed to the caller (lookahead of `<<`
+        // key is not), so this is the one place to track them
+        Event event = nextEvent(true);
+        if (event != null) {
+            trackEmitted(event);
+        }
+        return event;
     }
 
     // @since 3.1.1
@@ -384,6 +517,9 @@ public class YAMLAnchorReplayingParser extends YAMLParser
                         //   and merge nesting then share one limit.
                         streamReadConstraints().validateNestingDepth(globalDepth);
                         mergeStack.push(globalDepth);
+                        Scope scope = scopeStack.peek();
+                        mergeNameCounts.push(((scope == null) || (scope.names == null))
+                                ? 0 : scope.names.size());
                         // and then continue with the first event of the merged map
                         continue;
                     }

@@ -36,6 +36,9 @@ implementations)
 #823: (csv) `CsvParser` does not detect duplicate header columns that
   `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
  (reported, fix by @Support-itecz)
+#824: (yaml) `YAMLAnchorReplayingParser` lets entries of merged Object (`<<`)
+  replace properties the merging Object defines before the merge key
+ (reported, fix by @Support-itecz)
 #828: (properties, toml) `writeNumber(String)` writes text as-is, so linefeed
   in it adds extra entries to output: `JavaPropsGenerator` now escapes text,
   `TomlGenerator` fails on empty text and on characters that cannot be part

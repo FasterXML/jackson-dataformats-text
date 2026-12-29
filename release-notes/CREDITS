@@ -134,6 +134,9 @@ Itecz Solution (@Support-itecz)
  * Reported, fixed #823: (csv) `CsvParser` does not detect duplicate header columns that
    `CASE_INSENSITIVE_HEADERS` resolves to the same schema column
   (3.4.0)
+ * Reported, fixed #824: (yaml) `YAMLAnchorReplayingParser` lets entries of merged
+   Object (`<<`) replace properties the merging Object defines before the merge key
+  (3.4.0)
  * Contributed fix for #833: (yaml) Limit total number of events
    `YAMLAnchorReplayingParser` replays for aliases (GHSA-69r6-pqjf-63xx)
   (3.1.11)
