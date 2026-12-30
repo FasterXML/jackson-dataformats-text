@@ -2,6 +2,7 @@ package tools.jackson.dataformat.csv;
 
 import java.util.Collection;
 import java.util.Objects;
+import java.util.Set;
 
 import tools.jackson.core.type.TypeReference;
 
@@ -505,6 +506,13 @@ public class CsvMapper extends ObjectMapper
     protected void _addSchemaProperties(SerializationContext ctxt, CsvSchema.Builder builder,
             boolean typed, JavaType pojoType, NameTransformer unwrapper, Class<?> view)
     {
+        _addSchemaProperties(ctxt, builder, typed, pojoType, unwrapper, view, Set.of());
+    }
+
+    private void _addSchemaProperties(SerializationContext ctxt, CsvSchema.Builder builder,
+            boolean typed, JavaType pojoType, NameTransformer unwrapper, Class<?> view,
+            Set<String> ignored)
+    {
         // 09-Aug-2015, tatu: From [dataformat-csv#87], realized that one can not have
         //    real schemas for primitive/wrapper
         if (_nonPojoType(pojoType)) {
@@ -514,6 +522,10 @@ public class CsvMapper extends ObjectMapper
         final AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
         final boolean includeByDefault = isEnabled(MapperFeature.DEFAULT_VIEW_INCLUSION);
         for (BeanPropertyDefinition prop : beanDesc.findProperties()) {
+            // [dataformats-text#77] Match names before applying an unwrapping prefix or suffix.
+            if (ignored.contains(prop.getName())) {
+                continue;
+            }
             if (view != null) {
                 Class<?>[] views = prop.findViews();
                 if (views == null) {
@@ -541,7 +553,13 @@ public class CsvMapper extends ObjectMapper
                         nextUnwrapper = NameTransformer.chainedTransformer(unwrapper, nextUnwrapper);
                     }
                     JavaType nextType = m.getType();
-                    _addSchemaProperties(ctxt, builder, typed, nextType, nextUnwrapper, view);
+                    Set<String> toIgnore = intr.findPropertyIgnoralByName(ctxt.getConfig(), m)
+                            .findIgnoredForSerialization();
+                    if (toIgnore.isEmpty()) {
+                        _addSchemaProperties(ctxt, builder, typed, nextType, nextUnwrapper, view);
+                    } else {
+                        _addSchemaProperties(ctxt, builder, typed, nextType, nextUnwrapper, view, toIgnore);
+                    }
                     continue;
                 }
             }
