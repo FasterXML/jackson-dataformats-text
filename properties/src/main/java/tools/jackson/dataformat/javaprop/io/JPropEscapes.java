@@ -80,6 +80,17 @@ public class JPropEscapes
         final int[] esc = sValueEscapes;
         int i = 0;
 
+        // `Properties.load()` skips space that follows the key/value separator,
+        // so a value starting with one needs an escape to read back unchanged.
+        // Only the first one does: the rest are kept as-is, same as what
+        // `Properties.store()` writes.
+        if (value.charAt(0) == ' ') {
+            StringBuilder sb = new StringBuilder(end + 5 + (end>>3));
+            sb.append('\\');
+            _appendWithEscapes(sb, value, esc, i);
+            return sb;
+        }
+
         // little bit different here; we scan to ensure nothing to escape
         while (true) {
             char c = value.charAt(i);
