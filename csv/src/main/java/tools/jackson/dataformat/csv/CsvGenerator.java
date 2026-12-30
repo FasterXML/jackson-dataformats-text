@@ -117,6 +117,15 @@ public class CsvGenerator extends GeneratorBase
     protected int _arrayElements;
 
     /**
+     * Offset in {@link #_arrayContents} at which the array element being
+     * written starts; needed to check an element against the array element
+     * separator after it has been appended.
+     *
+     * @since 3.4
+     */
+    protected int _arrayElementStart;
+
+    /**
      * When skipping output (for "unknown" output), outermost write context
      * where skipping should occur
      */
@@ -427,6 +436,7 @@ public class CsvGenerator extends GeneratorBase
                     _arrayContents.setLength(0);
                 }
                 _arrayElements = 0;
+                _arrayElementStart = 0;
             }
         } else {
             if (!_arraySeparator.isEmpty()) {
@@ -462,6 +472,13 @@ public class CsvGenerator extends GeneratorBase
             return this;
         }
         if (!_arraySeparator.isEmpty()) {
+            // Last element is only checked here: number variants are not checked when
+            // appended, and a separator may also be formed by the tail of the element
+            // together with the separator that precedes it
+            if (_arrayContents.indexOf(_arraySeparator, _arrayElementStart) >= 0) {
+                _reportArrayElementSeparator(_arrayElements - 1,
+                        _arrayContents.substring(_arrayElementStart));
+            }
             String value = _arrayContents.toString();
             // 26-Aug-2024, tatu: [dataformats-text#495] Decorations!
             if (_nextColumnDecorator != null) {
@@ -1033,19 +1050,13 @@ public class CsvGenerator extends GeneratorBase
 
     protected void _addToArray(String value) {
         _verifyArrayElement(value);
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value);
     }
     
     protected void _addToArray(char[] value) {
         _verifyArrayElement(value, 0, value.length);
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value);
     }
 
@@ -1054,10 +1065,7 @@ public class CsvGenerator extends GeneratorBase
      */
     protected void _addToArray(char[] value, int offset, int len) {
         _verifyArrayElement(value, offset, len);
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value, offset, len);
     }
 
@@ -1072,7 +1080,7 @@ public class CsvGenerator extends GeneratorBase
      */
     private void _verifyArrayElement(String value) throws JacksonException {
         if (value.indexOf(_arraySeparator) >= 0) {
-            _reportArrayElementSeparator(value);
+            _reportArrayElementSeparator(_arrayElements, value);
         }
     }
 
@@ -1094,19 +1102,42 @@ public class CsvGenerator extends GeneratorBase
                     ++j;
                 }
                 if (j == sepLen) {
-                    _reportArrayElementSeparator(new String(value, offset, len));
+                    _reportArrayElementSeparator(_arrayElements, new String(value, offset, len));
                 }
             }
         }
     }
 
-    private void _reportArrayElementSeparator(String value) throws JacksonException {
+    /**
+     * Starts a new array element, appending the separator before it if needed, and
+     * checks the element just completed: joining it with the separator may also form
+     * a separator across their boundary (element {@code "a|"} with separator
+     * {@code "||"}), and number variants are not checked when they are appended.
+     *
+     * @since 3.4
+     */
+    private void _startArrayElement() throws JacksonException {
+        if (_arrayElements > 0) {
+            final int end = _arrayContents.length();
+            _arrayContents.append(_arraySeparator);
+            if (_arrayContents.indexOf(_arraySeparator, _arrayElementStart) < end) {
+                // leave the accumulated cell as it was before this separator
+                _arrayContents.setLength(end);
+                _reportArrayElementSeparator(_arrayElements - 1,
+                        _arrayContents.substring(_arrayElementStart));
+            }
+        }
+        ++_arrayElements;
+        _arrayElementStart = _arrayContents.length();
+    }
+
+    private void _reportArrayElementSeparator(int index, String value) throws JacksonException {
         if (value.length() > MAX_ERROR_VALUE_LEN) {
             value = value.substring(0, MAX_ERROR_VALUE_LEN) + "[truncated]";
         }
         _reportCsvWriteError(String.format(
 "Array element #%d contains the array element separator (\"%s\") and cannot be escaped: value \"%s\" would be read back as multiple elements",
-                _arrayElements, _arraySeparator, value));
+                index, _arraySeparator, value));
     }
 
     /**
@@ -1116,10 +1147,7 @@ public class CsvGenerator extends GeneratorBase
      * @since 3.3
      */
     protected void _addToArray(int value) {
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value);
     }
 
@@ -1127,10 +1155,7 @@ public class CsvGenerator extends GeneratorBase
      * @since 3.3
      */
     protected void _addToArray(long value) {
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value);
     }
 
@@ -1138,10 +1163,7 @@ public class CsvGenerator extends GeneratorBase
      * @since 3.3
      */
     protected void _addToArray(double value) {
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value);
     }
 
@@ -1149,10 +1171,7 @@ public class CsvGenerator extends GeneratorBase
      * @since 3.3
      */
     protected void _addToArray(float value) {
-        if (_arrayElements > 0) {
-            _arrayContents.append(_arraySeparator);
-        }
-        ++_arrayElements;
+        _startArrayElement();
         _arrayContents.append(value);
     }
 }

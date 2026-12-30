@@ -192,6 +192,71 @@ public class ArrayWriteTest extends ModuleTestBase
         }
     }
 
+    @JsonPropertyOrder({"id", "values"})
+    static class DoubleArrayEntry {
+        public String id;
+        public double[] values;
+
+        public DoubleArrayEntry(String id, double... v) {
+            this.id = id;
+            values = v;
+        }
+    }
+
+    // The separator may also be formed by the end of one element and the separator
+    // appended after it, so an element is checked once it is complete as well
+    @Test
+    public void testArrayElementSeparatorAcrossBoundary() throws Exception
+    {
+        CsvSchema schema = CsvSchema.builder()
+                .addColumn("id")
+                .addArrayColumn("values", "||")
+                .build();
+        try {
+            String csv = MAPPER.writer(schema)
+                    .writeValueAsString(new StringArrayEntry("foo", "a|", "b"));
+            fail("Should not pass, got: "+csv);
+        } catch (CsvWriteException e) {
+            verifyException(e, "Array element #0 contains the array element separator");
+            verifyException(e, "a|");
+        }
+        // but a trailing separator character in the last element still reads back as written
+        assertEquals("foo,b||a|",
+                MAPPER.writer(schema)
+                    .writeValueAsString(new StringArrayEntry("foo", "b", "a|"))
+                    .trim());
+    }
+
+    // Number elements are appended without an up-front check, so they are verified
+    // once the element is complete
+    @Test
+    public void testNumberArrayElementWithSeparator() throws Exception
+    {
+        CsvSchema dot = CsvSchema.builder()
+                .addColumn("id")
+                .addArrayColumn("values", ".")
+                .build();
+        try {
+            String csv = MAPPER.writer(dot)
+                    .writeValueAsString(new DoubleArrayEntry("foo", 1.5, 2.5));
+            fail("Should not pass, got: "+csv);
+        } catch (CsvWriteException e) {
+            verifyException(e, "Array element #0 contains the array element separator");
+        }
+
+        CsvSchema minus = CsvSchema.builder()
+                .addColumn("id")
+                .addArrayColumn("values", "-")
+                .build();
+        try {
+            String csv = MAPPER.writer(minus)
+                    .writeValueAsString(new DoubleArrayEntry("foo", 1.5, -2.5));
+            fail("Should not pass, got: "+csv);
+        } catch (CsvWriteException e) {
+            verifyException(e, "Array element #1 contains the array element separator");
+        }
+    }
+
     @Test
     public void testArraysWithNulls() throws Exception
     {
