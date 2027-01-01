@@ -195,6 +195,10 @@ public abstract class StringQuotingChecker
             if (ch < 0x0020) {
                 return true;
             }
+            // [dataformats-text#849]: NEL is a line break in YAML 1.1
+            if (ch == 0x0085) {
+                return true;
+            }
         }
         return false;
     }
@@ -217,14 +221,18 @@ public abstract class StringQuotingChecker
 
         /**
          * Default implementation will call
-         * {@link #isReservedKeyword(String)} and
-         * {@link #looksLikeYAMLNumber(String)} to determine
+         * {@link #isReservedKeyword(String)},
+         * {@link #looksLikeYAMLNumber(String)} and
+         * {@link #nameHasQuotableChar(String)}, and check for the
+         * YAML 1.1 merge key ({@code <<}), to determine
          * if quoting should be applied.
          */
         @Override
         public boolean needToQuoteName(String name)
         {
             return isReservedKeyword(name) || looksLikeYAMLNumber(name)
+                    // [dataformats-text#849]: plain "<<" is merge key for YAML 1.1 readers
+                    || "<<".equals(name)
                     // 31-Jan-2022, tatu: as per [dataformats-text#306] may also
                     //   have other characters requiring quoting...
                     || nameHasQuotableChar(name);
