@@ -16,6 +16,7 @@ Active Maintainers:
 
 2.24.0 (not yet released)
 
+#853: (properties) Bytes of `0x80` and above decoded wrongly from ISO-8859-1 input
 #795: (csv) Add `CsvSchema.withMaxColumns(int)` to make header column limit configurable
  (contributed by @AmirWilayah)
 #814: (csv) `CsvParser` does not return its `BufferRecycler` to the pool
