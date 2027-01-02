@@ -155,7 +155,7 @@ public final class Latin1Reader extends Reader
         final int inEnd = inPtr + left;
 
         do {
-            cbuf[outPtr++] = (char) inBuf[inPtr++];
+            cbuf[outPtr++] = (char) (inBuf[inPtr++] & 0xFF);
         } while (inPtr < inEnd);
         _inputPtr = inPtr;
         return left;
